@@ -315,7 +315,7 @@ unpack_buffer:
     jsr keys
 :
 .endmacro
-.include "unpack.s"
+.include "lz4unpack.inc"                 ; rad-tools bbc/: the LZ4 decompressor (runs HOOK between tokens)
 
 src_lo:  .repeat PLINES, i
          .byte <(BUFFER + (i / 8) * 320 + (i .mod 8))

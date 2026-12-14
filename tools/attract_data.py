@@ -5,7 +5,7 @@ import os, re, subprocess, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import intro_data as I, lz4pack, toolcfg
+import intro_data as I, lz4pack, toolcfg, radtools
 
 O = os.path.join(R, 'build', 'attract')
 CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
@@ -146,7 +146,7 @@ def write_inputs():
 
 def assemble(name):
     cc = lambda *a: subprocess.check_call(a, cwd=R)
-    cc(CA65, '-g', '-I', O, '-I', f'{R}/bbc', '--bin-include-dir', O, '-o', f'{O}/{name}.o', f'{R}/bbc/{name}.s')
+    cc(CA65, '-g', '-I', O, '-I', f'{R}/bbc', '-I', radtools.path('bbc'), '--bin-include-dir', O, '-o', f'{O}/{name}.o', f'{R}/bbc/{name}.s')
     cc(LD65, '-C', f'{R}/bbc/attract.cfg', '-o', f'{O}/{name}.bin', f'{O}/{name}.o', '--dbgfile', f'{O}/{name}.dbg')
     return open(f'{O}/{name}.bin', 'rb').read()
 

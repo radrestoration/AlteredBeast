@@ -7,7 +7,7 @@ Builds build/sfx/SFX.bin (load $B400, bank 6): entry points sfx_init at $B400, s
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import sim6502 as S, sidsn, toolcfg
+import sim6502 as S, sidsn, toolcfg, radtools
 
 O = os.path.join(os.environ['AB_OUT'], 'sfx') if os.environ.get('AB_OUT') else os.path.join(R, 'build', 'sfx')
 CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
@@ -68,7 +68,7 @@ def translate():
 def build():
     translate(); sidsn.write_tables(os.path.join(R, 'build', 'music'))
     cc = lambda *a: subprocess.check_call(a, cwd=R)
-    cc(CA65, '-g', '-I', O, '-I', f'{R}/build/music', '-I', f'{R}/bbc', '-o', f'{O}/sfx.o', f'{R}/bbc/sfx.s')
+    cc(CA65, '-g', '-I', O, '-I', f'{R}/build/music', '-I', f'{R}/bbc', '-I', radtools.path('c64-on-bbc', 'hal'), '-o', f'{O}/sfx.o', f'{R}/bbc/sfx.s')
     cc(LD65, '-C', f'{R}/bbc/sfx.cfg', '-o', f'{O}/SFX.bin', f'{O}/sfx.o', '--dbgfile', f'{O}/sfx.dbg')
     return open(f'{O}/SFX.bin', 'rb').read()
 

@@ -37,7 +37,7 @@ att_unpack:                         ; the compressed file at $5800 (shadow) -> b
     cli
     rts
 unpack_lz:
-.include "unpack.s"
+.include "lz4unpack.inc"                 ; rad-tools bbc/: the LZ4 decompressor (runs HOOK between tokens)
 
 att_run:                            ; the intro, until RETURN or SPACE
     sei

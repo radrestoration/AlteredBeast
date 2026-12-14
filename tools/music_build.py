@@ -10,7 +10,8 @@ usage: music_build.py [--disc]    writes build/music/player.bin (and build/AB-MU
 import hashlib, os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(R, 'tools'))
-import toolcfg
+import radtools, toolcfg
+HAL = radtools.path('c64-on-bbc', 'hal')          # rad-tools: hal/sidsn.s, the SID -> SN converter (its model and tables: c64-on-bbc/sidsn.py, via tools/sidsn.py)
 CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
 from sim6502 import CPU, MODES
 
@@ -232,8 +233,8 @@ def tune():
     """-> the file the game's title screen loads: player, hooks and converter at TUNE_AT (rebuilt only when a source changed)"""
     o = os.path.join(R, 'build', 'music')
     out = f'{o}/tune.bin'
-    srcs = [f'{R}/bbc/{n}' for n in ('tune.s', 'tune.cfg', 'sidsn.s', 'sidhook.s', 'snout.s')]
-    srcs += [f'{R}/tools/{n}' for n in ('music_build.py', 'sidsn.py')] + [f'{R}/upstream/INTRO/MUSIC.DAT']
+    srcs = [f'{R}/bbc/{n}' for n in ('tune.s', 'tune.cfg', 'sidhook.s', 'snout.s')] + [f'{HAL}/sidsn.s', radtools.path('c64-on-bbc', 'sidsn.py')]
+    srcs += [f'{R}/tools/music_build.py', f'{R}/upstream/INTRO/MUSIC.DAT']
     if os.path.exists(out) and os.path.getmtime(out) > max(map(os.path.getmtime, srcs)):
         return open(out, 'rb').read()
     os.makedirs(o, exist_ok=True)
@@ -242,7 +243,7 @@ def tune():
     player = relocate(TUNE_AT, TUNE_HOOK)[0]
     verify(player, TUNE_AT, TUNE_HOOK)
     open(f'{o}/player_title.bin', 'wb').write(player)
-    subprocess.check_call([CA65, '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/tune.o', f'{R}/bbc/tune.s'])
+    subprocess.check_call([CA65, '-I', o, '-I', f'{R}/bbc', '-I', HAL, '--bin-include-dir', o, '-o', f'{o}/tune.o', f'{R}/bbc/tune.s'])
     subprocess.check_call([LD65, '-C', f'{R}/bbc/tune.cfg', '-o', out, f'{o}/tune.o'])
     data = open(out, 'rb').read()
     assert TUNE_AT + len(data) <= TUNE_LIMIT, 'the tune runs into the title screen'
@@ -253,7 +254,7 @@ def disc():
     o = os.path.join(R, 'build', 'music')
     import sidsn
     sidsn.write_tables(o)
-    subprocess.check_call([CA65, '-g', '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/musictest.o', f'{R}/bbc/musictest.s'])
+    subprocess.check_call([CA65, '-g', '-I', o, '-I', f'{R}/bbc', '-I', HAL, '--bin-include-dir', o, '-o', f'{o}/musictest.o', f'{R}/bbc/musictest.s'])
     subprocess.check_call([LD65, '-C', f'{R}/bbc/musictest.cfg', '-o', f'{o}/test', f'{o}/musictest.o',
                            '--dbgfile', f'{o}/musictest.dbg'])
     main, bank = open(f'{o}/test.main', 'rb').read(), open(f'{o}/test.bank', 'rb').read()
