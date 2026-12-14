@@ -6,9 +6,9 @@ run to LVLEND = 1, the next level's loader starts the game at `newlevel` with sc
 level 5 the game asks for the RESTART loader.   usage: chain_test.py [first level [last level]]   (after make disc)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bbc_sim as B, dsd, util, pickle
+import bbc_sim as B, dfs, util, pickle
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-fs = dsd.files(f'{R}/build/AB-GAME.dsd')
+fs = dfs.read_image(f'{R}/build/AB-GAME.dsd')
 first, last = (int(sys.argv[1]) if len(sys.argv) > 1 else 1), (int(sys.argv[2]) if len(sys.argv) > 2 else 5)
 CARRY = ['ALTERED', 'BALLS', 'HITS', 'LIVES', 'SCORELO', 'SCOREMI', 'SCOREHI']
 PICTURE_BUDGET = {'A': 5000, 'B': 4000}                  # pictures a stage may take (after the end has been brought forward)
@@ -32,9 +32,9 @@ def oscli(cpu):
     while m[a] != 13: s += chr(m[a]); a += 1
     w = s.split(); state['log'].append(s)
     if w[0].upper() == '*LOAD':
-        data = dsd.lookup(fs, w[1])[2]; addr = int(w[2], 16); m[addr:addr + len(data)] = data; return
+        data = dfs.lookup(fs, w[1])[2]; addr = int(w[2], 16); m[addr:addr + len(data)] = data; return
     assert w[0].upper() == 'RUN', s
-    load, ex, data = dsd.lookup(fs, w[1])
+    load, ex, data = dfs.lookup(fs, w[1])
     base = w[1].split('.')[-1]
     if base.endswith('X') and cur['n'] == last and last < 5:
         state['done'] = 'next'; return                                     # (a partial run stops at the next level's loader)

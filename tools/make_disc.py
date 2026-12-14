@@ -25,37 +25,40 @@ def build_levels(reuse):
     bad = [n for n, p in ps if p.wait() != 0]
     assert not bad, f'levels {bad} did not build: see build/L<n>.log'
 def main():
-    import make_game_disc as D, music_build, attract_data
-    from make_bbc_ssd import build_dsd
+    import make_game_disc as D, music_build, attract_data, disc
     args = [a for a in sys.argv[1:] if not a.startswith('--')]; out = args[0] if args else f'{R}/build/AB-GAME.dsd'
     build_levels('--reuse' in sys.argv)
     B = {n: pickle.load(open(f'{R}/build/L{n}/blobs.pkl', 'rb')) for n in range(1, 6)}
-    TL = D.TABLEN; side = {0: [], 1: []}
+    TL = D.TABLEN
+    d = disc.Disc('ALTERED', boot_option=2, sides=2, qualify='always')           # every name carries its drive (:0. / :2.), as the level loaders and cmds() write them
+    sd = lambda n: 2 * SIDE[n]                                                    # the disc side of level n's files (SIDE: 0 or 1 = drive 0 or 2)
     for n in range(1, 6):
-        z, zb, pre = B[n]['z'], B[n]['zb'], PRE[SIDE[n]]; f = side[SIDE[n]]
+        z, zb, s = B[n]['z'], B[n]['zb'], sd(n)
         if n == 1:
-            sa = D.script(z, pre); sb = D.script_b(zb, z['MID'], pre)
-            bootb = D.assemble_boot(f'{R}/build/L1/bootb', sb, B[1]['resume'], silent=True)
-            boot = D.assemble_boot(f'{R}/build/L1/boot', sa, B[1]['start']); restart = D.assemble_boot(f'{R}/build/L1/restart', sa, B[1]['start'], nocheck=True)
-            f += [('!BOOT', 0x2D00, 0x2D00, boot), ('RESTART', 0x2D00, 0x2D00, restart)]
-            f += [(k, 0, 0, v) for k, v in z.items()] + [(k, 0, 0, v) for k, v in zb.items()] + [('BOOTB', 0x2D00, 0x2D00, bootb)]
+            sa = D.script(z); sb = D.script_b(zb, z['MID'])
+            d.loader('!BOOT', sa, side=s, **D.loader_opts(B[1]['start']))
+            d.loader('RESTART', sa, side=s, **D.loader_opts(B[1]['start'], nocheck=True))
+            for k, v in list(z.items()) + list(zb.items()): d.add(k, v, side=s)
+            d.loader('BOOTB', sb, side=s, **D.loader_opts(B[1]['resume'], silent=True))
             continue
         # the packed levels: one file per stage-A staging, loaded where the one-level disc loads its pieces
         la, fb, fc = z['LOW'] + z['TAB'], z['F4'] + z['F5'], z['F6'] + z['F7']; sbp = b''.join(zb[k] for k in ('LOWB', 'T7B', 'F4B', 'F5B', 'F6B'))
         assert len(la) <= 0x5000 and len(fb) <= 0x4000 and len(fc) <= 0x4000 and len(sbp) <= 0x5000, (n, len(la), len(fb), len(fc), len(sbp))
         a = 0x8000 - len(z['MID']); back, worst = D.lz4pack.decompress(z['MID']); assert 0x3000 + worst <= a + 2, f'level {n}: MID would overwrite its own unread input'
-        mid = [(0, f'*LOAD {pre}L{n}M {a:04X}'), (1, a, 0x3000, 0)]
-        st = [(0, f'*LOAD {pre}L{n}A 3000'), (1, 0x3000, 0x0E00, 0)] + [(1, 0x3000 + len(z['LOW']), 0x8000, b) for b in range(4, 8)]
-        st += [(0, f'*LOAD {pre}L{n}B 4000'), (1, 0x4000, 0x8000 + TL, 4), (1, 0x4000 + len(z['F4']), 0x8000 + TL, 5)]
-        st += [(0, f'*LOAD {pre}L{n}C 4000'), (1, 0x4000, 0x8000 + TL, 6), (1, 0x4000 + len(z['F6']), 0x8000 + TL, 7)] + mid + [(2,)]
-        o = 0x3000; ub = [(0, f'*LOAD {pre}L{n}S 3000')]
+        mid = [('load', f'L{n}M', a), ('unpack', a, 0x3000, 0)]
+        st = [('load', f'L{n}A', 0x3000), ('unpack', 0x3000, 0x0E00, 0)] + [('unpack', 0x3000 + len(z['LOW']), 0x8000, b) for b in range(4, 8)]
+        st += [('load', f'L{n}B', 0x4000), ('unpack', 0x4000, 0x8000 + TL, 4), ('unpack', 0x4000 + len(z['F4']), 0x8000 + TL, 5)]
+        st += [('load', f'L{n}C', 0x4000), ('unpack', 0x4000, 0x8000 + TL, 6), ('unpack', 0x4000 + len(z['F6']), 0x8000 + TL, 7)] + mid
+        o = 0x3000; ub = [('load', f'L{n}S', 0x3000)]
         for k, dst, bank in (('LOWB', 0x0E00, 0), ('T7B', 0xBC80, 7), ('F4B', 0x8000 + TL, 4), ('F5B', 0x8000 + TL, 5), ('F6B', 0x8000 + TL, 6)):
-            ub.append((1, o, dst, bank)); o += len(zb[k])
-        ub += mid + [(2,)]
-        x = D.assemble_boot(f'{R}/build/L{n}/bootx', st, B[n]['newlevel'], silent=True); y = D.assemble_boot(f'{R}/build/L{n}/booty', ub, B[n]['resume'], silent=True)
-        f += [(f'L{n}A', 0, 0, la), (f'L{n}B', 0, 0, fb), (f'L{n}C', 0, 0, fc), (f'L{n}M', 0, 0, z['MID']), (f'L{n}S', 0, 0, sbp), (f'L{n}X', 0x2D00, 0x2D00, x), (f'L{n}Y', 0x2D00, 0x2D00, y)]
-    side[0] += [(k, 0, 0, v) for k, v in attract_data.build()[0].items()] + [('TUNE', 0, 0, music_build.tune())]
-    for s in (0, 1): print(f'side {s}: {len(side[s])} files, {sum((len(d) + 255) // 256 for *_, d in side[s])} of 798 sectors')
-    open(out, 'wb').write(build_dsd(side[0], side[1], title='ALTERED'))
+            ub.append(('unpack', o, dst, bank)); o += len(zb[k])
+        ub += mid
+        for name, data in ((f'L{n}A', la), (f'L{n}B', fb), (f'L{n}C', fc), (f'L{n}M', z['MID']), (f'L{n}S', sbp)): d.add(name, data, side=s)
+        d.loader(f'L{n}X', st, side=s, **D.loader_opts(B[n]['newlevel'], silent=True))
+        d.loader(f'L{n}Y', ub, side=s, **D.loader_opts(B[n]['resume'], silent=True))
+    for k, v in attract_data.build()[0].items(): d.add(k, v, side=0)
+    d.add('TUNE', music_build.tune(), side=0)
+    open(out, 'wb').write(d.build())
+    for s in (0, 2): print(f'side {s // 2}: {len(d.sides[s])} files, {sum((len(x) + 255) // 256 for *_, x in d.sides[s])} of 798 sectors')
     print(f'wrote {out}')
 if __name__ == '__main__': main()

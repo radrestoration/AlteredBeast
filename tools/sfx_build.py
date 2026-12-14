@@ -7,10 +7,10 @@ Builds build/sfx/SFX.bin (load $B400, bank 6): entry points sfx_init at $B400, s
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import sim6502 as S, sidsn
+import sim6502 as S, sidsn, toolcfg
 
 O = os.path.join(os.environ['AB_OUT'], 'sfx') if os.environ.get('AB_OUT') else os.path.join(R, 'build', 'sfx')
-CC = os.path.expanduser(os.environ.get('CC65_HOME', '~/retro/emulators/cc65')) + '/bin'
+CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
 BASE, START, END = 0x200, 0x442, 0x6B0          # file load address; the engine is $0442-$06AF (after it: the unused music player)
 SIZES = {'imp': 1, 'acc': 1, 'imm': 2, 'zp': 2, 'zpx': 2, 'zpy': 2, 'rel': 2, 'abs': 3, 'abx': 3, 'aby': 3, 'izx': 2, 'izy': 2, 'ind': 3}
 TABEND = 0x400                                  # the effect tables: $0200-$02FF and $0300-$03FF, 8 bytes per effect in each

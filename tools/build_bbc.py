@@ -3,13 +3,13 @@
 usage: build_bbc.py"""
 import os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_bbc_logic as BL, bbc_data, sfx_build
+import build_bbc_logic as BL, bbc_data, sfx_build, toolcfg
 from util import symbols
 R = BL.R; O = BL.O
-CC = os.path.expanduser(os.environ.get('CC65_HOME', '~/retro/emulators/cc65')) + '/bin'
+CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
 SYMS = {'NEWGAME': 'NEWGAME', 'FIRSTLEVEL': 'FIRSTLEVEL', 'LEVELSET': 'LEVELSET', 'hal_setgame': 'HAL_SETGAME', 'frame_irq': 'FRAME_IRQ', 'UPDATETOTAL': 'UPDATETOTAL',
         'CHECKFORSCROLL': 'CHECKFORSCROLL', 'TICKCNT': 'TICKCNT', 'EXPOK': 'EXPOK', 'GRDIRTY': 'GRDIRTY', 'ALTERED': 'ALTERED', 'BALLS': 'BALLS', 'HITS': 'HITS', 'SCORELO': 'SCORELO', 'SCOREMI': 'SCOREMI', 'SCOREHI': 'SCOREHI', 'LEVEL': 'LEVEL', 'PLAYERS': 'PLAYERS', 'SCROLL': 'SCROLL', 'SYNC': 'SYNC',
-        'SETPANC': 'SETPANC', 'HAL_FRAME': 'HAL_FRAME', 'PRINTSCORES': 'PRINTSCORES', 'ENDON': 'ENDON', 'LVLEND': 'LVLEND', 'ENDPH': 'ENDPH', 'GX': '_X', 'GY': '_Y', 'GFRAME': 'FRAME', 'GDIR': 'DIR', 'ENEMY': 'ENEMY', 'LIVES': 'LIVES',
+        'SETPANC': 'SETPANC', 'HAL_FRAME': 'HAL_FRAME', 'PRINTSCORES': 'PRINTSCORES', 'ENDON': 'ENDON', 'LVLEND': 'LVLEND', 'ENDPH': 'ENDPH', 'GX': '_X', 'GY': '_Y', 'GFRAME': 'FRAME', 'GDIR': 'DIR', 'ENEMY': 'ENEMY', 'LIVES': 'LIVES', 'BLANKING': 'BLANKING',
         'SCRXOFF': 'SCRXOFF', 'screen_init': 'SCREEN_INIT', 'sc_base': 'SC_BASE'}
 def main():
     LVL = int(os.environ.get('LEVEL', 1))

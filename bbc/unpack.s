@@ -1,4 +1,4 @@
-; LZ4 block decompressor (as in boot.s): LZSRC -> blob (2-byte block length, block), LZDST -> destination.  Define the macro HOOK (run before each token) and LZSRC.. before
+; LZ4 block decompressor (as in rad-tools bbc/loader.s): LZSRC -> blob (2-byte block length, block), LZDST -> destination.  Define the macro HOOK (run before each token) and LZSRC.. before
 ; including; the code starts where it is included, so a caller sets LZSRC / LZDST and falls in or JSRs to the label before the include.
 .macro INC16 v
         inc v

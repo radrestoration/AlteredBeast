@@ -10,6 +10,7 @@ usage: music_build.py [--disc]    writes build/music/player.bin (and build/AB-MU
 import hashlib, os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(R, 'tools'))
+import toolcfg
 from sim6502 import CPU, MODES
 
 SRC, DST, SIDSH, GOFF, HOOK = 0xE000, 0x8000, 0x0900, 0x0920, 0x9800
@@ -240,7 +241,7 @@ def tune():
     player = relocate(TUNE_AT, TUNE_HOOK)[0]
     verify(player, TUNE_AT, TUNE_HOOK)
     open(f'{o}/player_title.bin', 'wb').write(player)
-    cc = os.path.expanduser(os.environ.get('CC65_HOME', '~/retro/emulators/cc65')) + '/bin'
+    cc = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
     subprocess.check_call([f'{cc}/ca65', '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/tune.o', f'{R}/bbc/tune.s'])
     subprocess.check_call([f'{cc}/ld65', '-C', f'{R}/bbc/tune.cfg', '-o', out, f'{o}/tune.o'])
     data = open(out, 'rb').read()
@@ -249,7 +250,7 @@ def tune():
 
 
 def disc():
-    cc = os.path.expanduser(os.environ.get('CC65_HOME', '~/retro/emulators/cc65')) + '/bin'
+    cc = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
     o = os.path.join(R, 'build', 'music')
     import sidsn
     sidsn.write_tables(o)
@@ -257,7 +258,7 @@ def disc():
     subprocess.check_call([f'{cc}/ld65', '-C', f'{R}/bbc/musictest.cfg', '-o', f'{o}/test', f'{o}/musictest.o',
                            '--dbgfile', f'{o}/musictest.dbg'])
     main, bank = open(f'{o}/test.main', 'rb').read(), open(f'{o}/test.bank', 'rb').read()
-    from make_bbc_ssd import build_ssd
+    from dfs import build_ssd
     boot = b'*RUN MTEST\r'
     img = build_ssd([('!BOOT', 0, 0, boot), ('MTEST', 0xFF2000, 0xFF2000, main), ('MUSIC', 0xFF8000, 0xFF8000, bank)],
                     title='AB-MUSIC', boot_option=3)

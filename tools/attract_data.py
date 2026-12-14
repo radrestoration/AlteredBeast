@@ -5,10 +5,10 @@ import os, re, subprocess, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import intro_data as I, lz4pack
+import intro_data as I, lz4pack, toolcfg
 
 O = os.path.join(R, 'build', 'attract')
-CC = os.path.expanduser(os.environ.get('CC65_HOME', '~/retro/emulators/cc65')) + '/bin'
+CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
 SEGAH, ACTH = 27, 16                            # the logos' used lines (the rest of the sprites is blank)
 BUFFER = 0xA700                                 # module B's picture buffer, to $C000
 

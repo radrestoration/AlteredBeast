@@ -4,7 +4,10 @@ X5 enemies, LEVELn, ENEMYn, SCOPY2's sprite-copy control flow, and the game-flow
 Output: build/bbc/bbclogic.{s,cfg,dbg} and one .bin per ORG block.   usage: build_bbc_logic.py [level]"""
 import os, re, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = f'{R}/upstream/GAME'; O = os.environ.get('AB_OUT') or f'{R}/build/bbc'      # (AB_OUT: a scan builds the logic for its own purposes in another directory)
-TOOLS = os.path.expanduser('~/retro/tools/rad-tools/pds2ca65'); sys.path.insert(0, TOOLS); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import radtools, toolcfg
+TOOLS = f'{radtools.RAD}/pds2ca65'            # (RAD_TOOLS in tools.cfg)
+sys.path.insert(0, TOOLS)
 import pds2ca65
 def text(name): return pds2ca65.load_text(f'{G}/{name}')
 def find(L, pat, start=0, regex=False):
@@ -135,7 +138,7 @@ def check_skips():
     """the original's NOW is the opcode of BIT abs: it skips the next instruction, which therefore must be 2 bytes.  A variable moved out of zero page makes that
     instruction 3 bytes and the skip lands inside it (add the variable to build.extra)"""
     lst = f'{O}/bbclogic.lst'
-    subprocess.run([os.path.expanduser('~/retro/emulators/cc65/bin/ca65'), '-i', 'bbclogic.s', '-o', os.devnull, '-l', lst, '--list-bytes', '16'], cwd=O, check=True)
+    subprocess.run([os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65'), '-i', 'bbclogic.s', '-o', os.devnull, '-l', lst, '--list-bytes', '16'], cwd=O, check=True)
     rows = [re.match(r'^[0-9A-F]{6}r?\s+\d\s\s((?:[0-9A-Frx]{2} )*) *(.*)$', l) for l in open(lst, encoding='latin1').read().split('\n')]
     rows = [(len(m.group(1).split()), m.group(2).strip()) for m in rows if m]
     used = 0; bad = []
@@ -147,7 +150,7 @@ def check_skips():
     assert used and not bad, f'NOW would skip into the middle of: {bad}'
 def _discover():
     """assemble and look at 'Range error' / 'Illegal addressing mode' lines: names of moved variables on them must go back to zero page"""
-    ca = subprocess.run([os.path.expanduser('~/retro/emulators/cc65/bin/ca65'), '-i', 'bbclogic.s', '-o', os.devnull], cwd=O, capture_output=True, text=True)
+    ca = subprocess.run([os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65'), '-i', 'bbclogic.s', '-o', os.devnull], cwd=O, capture_output=True, text=True)
     before = (len(build.extra), len(build.relax))
     x0 = open(f'{O}/X0DEFS.PDS', encoding='latin1').read(); names = set(re.findall(r'^\s+ZP\s+(\w+)', x0, re.M)); new = set()
     for l in ca.stdout.split('\n') + ca.stderr.split('\n'):

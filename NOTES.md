@@ -11,10 +11,10 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 |---|---|
 | `bbc/low.s` | start-up, main loop, equates, variables; includes `scroll.s`, `plot.s`, `actors.s`, `panel.s` |
 | `bbc/hal_game.s`, `hal_tick.s` | input and stubs; the C64 raster IRQ reduced to its game-logic effects (`hal_sim.s`: for `make equiv`) |
-| `bbc/boot.s` | !BOOT loader at $2D00 with the LZ4 unpacker |
+| (rad-tools) `bbc/loader.s` | the !BOOT / level loader at $2D00 with the LZ4 unpacker, shared with the other BBC ports; `tools/make_game_disc.py` and `make_disc.py` give it its step lists (rad-tools `bbc/disc.py` assembles it) |
 | `tools/build_logic.py`, `build_bbc_logic.py` | translate the C64 game with `~/retro/tools/pds2ca65`, build the BBC logic (all patches are here) |
 | `tools/build_bbc.py`, `bbc_data.py`, `level.py`, `ab_frames.py` | build binaries; level data, sprite frames, sideways-RAM bank images |
-| `tools/make_game_disc.py`, `lz4pack.py`, `make_bbc_ssd.py` | the disc |
+| `tools/make_game_disc.py`, `make_disc.py` | the discs (descriptions: files, sides, loader steps); `disc.py`, `disctest.py`, `dfs.py`, `lz4pack.py` are stand-ins for rad-tools' modules |
 | `tools/bbc_sim.py`, `beam_check.py`, `boot_test.py`, `bbc_profile.py`, `equiv_test.py`, `logic_sim.py`, `sim6502.py` | headless tests |
 
 `make help` lists the targets; `make test` = sim + beam + boot-test.
@@ -178,7 +178,7 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 
 ## Stage B: the end of a level has its own frame set (2026-12-11)
 - Level 1 works from the boss to the end of the level in the model (tools/stage_test.py): HAL_FRAME asks for the second stage when the scroll ends (STAGE / STAGEREQ at $0A00/$0A01),
-  low.s `stage_change` saves zero page $60-$8F ($0A10) and runs BOOTB, a SILENT copy of the boot loader (bbc/boot.s -D SILENT: no mode change, no text) that loads LOWB, T7B (the frame tables
+  low.s `stage_change` saves zero page $60-$8F ($0A10) and runs BOOTB, a silent copy of the boot loader (rad-tools bbc/loader.s with `check=False`, no mode, no hello: no mode change, no text) that loads LOWB, T7B (the frame tables
   that live in bank 7), F4B-F6B (stage B's frames: all man frames + the end monster, explosion and end sequence) and MID, then jumps to `resume` (LOW): zero page back, panel rebuilt
   (the loader sits on the panel buffers $2D00-$2F26), ENDON = 1, on into `main`.  Bank 7's buffers, the ring and the CRTC stay as they were.  About 5 s of loading on hardware.
 - Build: build_bbc.stage_b() -> build/bbcB; bbc_data.build(stage='B'); disc files LOWB T7B F4B F5B F6B BOOTB.  MID is shared by the stages.
@@ -207,3 +207,6 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - Flow: gameover scene = hs_insert (score then zeroed) -> name entry first (a start key on the GAME OVER page would lose it) -> GAME OVER page -> table; the table also follows the controls page in the title loop.  nokeys (attract_common.s) switches the start-key check off during name entry; `armed` is cleared afterwards.
 - Test: `PRESS=1000 SCORE=00123401 KEYSCRIPT=80:90:61,100:110:41,120:130:37 HSDUMP=1 python3 -I tools/attract_test.py <dir> 2` (SCORE = hi mid lo round in hex; KEYSCRIPT = frame:until:key hex; lost must be 2, 1 would overwrite the preset).  Verified: rank 1 insert, name ZAP, delete + early RETURN, non-qualifying score, banks identical.  `make disc` + `make disc-test`: ALL IDENTICAL.  TITLE segment 0x1A7 of 0x200.
 - Not run in b-em / on hardware.  pds2ca65 moved to ~/retro/tools/rad-tools/pds2ca65 (paths in tools/build_logic.py and build_bbc_logic.py updated).
+
+## Shared disc builder and loader (2026-12-14)
+`bbc/boot.s`, `make_bbc_ssd.py` and `dsd.py` are gone: the loaders are rad-tools' `bbc/loader.s` (assembled by `bbc/disc.py` from the step lists in `make_game_disc.py` / `make_disc.py`), the images are written by `dfs.py`, the catalogue is checked by `disctest.py` (`disc_test.py`). All data files on both discs (36 of 47 on the .dsd, 16 of 19 on the one-level .ssd) are byte-identical to the build before; only the loader files differ (the silent stage loaders are ~67 bytes smaller: the old one always carried the Master-check and hello texts). Before this the tree did not build: `BLANKING` (actors.s) was missing from `SYMS` in `tools/build_bbc.py`; added.
