@@ -11,6 +11,7 @@ import hashlib, os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(R, 'tools'))
 import toolcfg
+CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
 from sim6502 import CPU, MODES
 
 SRC, DST, SIDSH, GOFF, HOOK = 0xE000, 0x8000, 0x0900, 0x0920, 0x9800
@@ -241,21 +242,19 @@ def tune():
     player = relocate(TUNE_AT, TUNE_HOOK)[0]
     verify(player, TUNE_AT, TUNE_HOOK)
     open(f'{o}/player_title.bin', 'wb').write(player)
-    cc = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
-    subprocess.check_call([f'{cc}/ca65', '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/tune.o', f'{R}/bbc/tune.s'])
-    subprocess.check_call([f'{cc}/ld65', '-C', f'{R}/bbc/tune.cfg', '-o', out, f'{o}/tune.o'])
+    subprocess.check_call([CA65, '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/tune.o', f'{R}/bbc/tune.s'])
+    subprocess.check_call([LD65, '-C', f'{R}/bbc/tune.cfg', '-o', out, f'{o}/tune.o'])
     data = open(out, 'rb').read()
     assert TUNE_AT + len(data) <= TUNE_LIMIT, 'the tune runs into the title screen'
     return data
 
 
 def disc():
-    cc = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
     o = os.path.join(R, 'build', 'music')
     import sidsn
     sidsn.write_tables(o)
-    subprocess.check_call([f'{cc}/ca65', '-g', '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/musictest.o', f'{R}/bbc/musictest.s'])
-    subprocess.check_call([f'{cc}/ld65', '-C', f'{R}/bbc/musictest.cfg', '-o', f'{o}/test', f'{o}/musictest.o',
+    subprocess.check_call([CA65, '-g', '-I', o, '-I', f'{R}/bbc', '--bin-include-dir', o, '-o', f'{o}/musictest.o', f'{R}/bbc/musictest.s'])
+    subprocess.check_call([LD65, '-C', f'{R}/bbc/musictest.cfg', '-o', f'{o}/test', f'{o}/musictest.o',
                            '--dbgfile', f'{o}/musictest.dbg'])
     main, bank = open(f'{o}/test.main', 'rb').read(), open(f'{o}/test.bank', 'rb').read()
     from dfs import build_ssd

@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_bbc_logic as BL, bbc_data, sfx_build, toolcfg
 from util import symbols
 R = BL.R; O = BL.O
-CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
+CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
 SYMS = {'NEWGAME': 'NEWGAME', 'FIRSTLEVEL': 'FIRSTLEVEL', 'LEVELSET': 'LEVELSET', 'hal_setgame': 'HAL_SETGAME', 'frame_irq': 'FRAME_IRQ', 'UPDATETOTAL': 'UPDATETOTAL',
         'CHECKFORSCROLL': 'CHECKFORSCROLL', 'TICKCNT': 'TICKCNT', 'EXPOK': 'EXPOK', 'GRDIRTY': 'GRDIRTY', 'ALTERED': 'ALTERED', 'BALLS': 'BALLS', 'HITS': 'HITS', 'SCORELO': 'SCORELO', 'SCOREMI': 'SCOREMI', 'SCOREHI': 'SCOREHI', 'LEVEL': 'LEVEL', 'PLAYERS': 'PLAYERS', 'SCROLL': 'SCROLL', 'SYNC': 'SYNC',
         'SETPANC': 'SETPANC', 'HAL_FRAME': 'HAL_FRAME', 'PRINTSCORES': 'PRINTSCORES', 'ENDON': 'ENDON', 'LVLEND': 'LVLEND', 'ENDPH': 'ENDPH', 'GX': '_X', 'GY': '_Y', 'GFRAME': 'FRAME', 'GDIR': 'DIR', 'ENEMY': 'ENEMY', 'LIVES': 'LIVES', 'BLANKING': 'BLANKING',
@@ -30,8 +30,8 @@ def main():
     if not os.path.exists(f'{O}/cmds.inc'): shutil.copy(f'{R}/bbc/cmds_default.inc', f'{O}/cmds.inc')      # (a level of the double-sided disc has its own, written by make_disc.py; NOT in bbc/: ca65 looks beside the including file first)
     data = bbc_data.build(lvl=LVL)
     open(f'{O}/logic_syms.inc', 'a').write(open(f'{O}/mapw.inc').read())
-    subprocess.check_call([f'{CC}/ca65', '-g', '-I', O, '-I', f'{R}/bbc', *[x for k in ('RS0', 'TX0', 'BEAST', 'LEVEL') if os.environ.get(k) for x in ('-D', f'{"LVL" if k == "LEVEL" else k}={os.environ[k]}')], '-o', f'{O}/low.o', f'{R}/bbc/low.s'], cwd=R)
-    subprocess.check_call([f'{CC}/ld65', '-C', f'{R}/bbc/low.cfg', '-o', f'{O}/LOW.bin', f'{O}/low.o', '-m', f'{O}/low.map', '--dbgfile', f'{O}/low.dbg'], cwd=R)
+    subprocess.check_call([CA65, '-g', '-I', O, '-I', f'{R}/bbc', *[x for k in ('RS0', 'TX0', 'BEAST', 'LEVEL') if os.environ.get(k) for x in ('-D', f'{"LVL" if k == "LEVEL" else k}={os.environ[k]}')], '-o', f'{O}/low.o', f'{R}/bbc/low.s'], cwd=R)
+    subprocess.check_call([LD65, '-C', f'{R}/bbc/low.cfg', '-o', f'{O}/LOW.bin', f'{O}/low.o', '-m', f'{O}/low.map', '--dbgfile', f'{O}/low.dbg'], cwd=R)
     for part, bank, at in (('tab7', 7, 0xBC80), ('tit6', 6, 0xBE00)):      # what low.s puts in sideways RAM (low.cfg) goes into the bank images
         b = open(f'{O}/LOW.bin.{part}', 'rb').read() if os.path.exists(f'{O}/LOW.bin.{part}') else b''
         img = bytearray(open(f'{O}/bank{bank}.bin', 'rb').read()); assert b and not any(img[at - 0x8000:at - 0x8000 + len(b)]), (part, len(b))
@@ -48,8 +48,8 @@ def stage_b(lvl=None):
     Needs the first stage built (logic, MID, symbols).  -> build/bbcB: LOW.bin, LOW.bin.tab7 (the frame tables that live in bank 7), bank4..6.bin (frame regions)"""
     lvl = lvl or int(os.environ.get('LEVEL', 1)); OB = O + 'B'
     data = bbc_data.build(lvl=lvl, stage='B')
-    subprocess.check_call([f'{CC}/ca65', '-g', '-I', OB, '-I', O, '-I', f'{R}/bbc', *[x for k in ('RS0', 'TX0', 'BEAST', 'LEVEL') if os.environ.get(k) for x in ('-D', f'{"LVL" if k == "LEVEL" else k}={os.environ[k]}')], '-o', f'{OB}/low.o', f'{R}/bbc/low.s'], cwd=R)
-    subprocess.check_call([f'{CC}/ld65', '-C', f'{R}/bbc/low.cfg', '-o', f'{OB}/LOW.bin', f'{OB}/low.o', '-m', f'{OB}/low.map', '--dbgfile', f'{OB}/low.dbg'], cwd=R)
+    subprocess.check_call([CA65, '-g', '-I', OB, '-I', O, '-I', f'{R}/bbc', *[x for k in ('RS0', 'TX0', 'BEAST', 'LEVEL') if os.environ.get(k) for x in ('-D', f'{"LVL" if k == "LEVEL" else k}={os.environ[k]}')], '-o', f'{OB}/low.o', f'{R}/bbc/low.s'], cwd=R)
+    subprocess.check_call([LD65, '-C', f'{R}/bbc/low.cfg', '-o', f'{OB}/LOW.bin', f'{OB}/low.o', '-m', f'{OB}/low.map', '--dbgfile', f'{OB}/low.dbg'], cwd=R)
     img = bytearray(open(f'{OB}/bank6.bin', 'rb').read())                                          # bank 6 as it is: the title (and the sound effects) share its frame region
     for b, at in ((open(f'{OB}/LOW.bin.tit6', 'rb').read(), 0xBE00), (sfx_build.build(), 0xB400)):
         assert not any(img[at - 0x8000:at - 0x8000 + len(b)]), 'bank 6 frames run into the title / sound effects'

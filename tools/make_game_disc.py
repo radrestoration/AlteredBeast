@@ -4,7 +4,7 @@ shared loader (rad-tools/bbc/loader.s, assembled by rad-tools/bbc/disc.py from t
 import os, struct, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_bbc, bbc_data, lz4pack, music_build, attract_data, util, disc
-R = build_bbc.R; O = build_bbc.O; CC = build_bbc.CC
+R = build_bbc.R; O = build_bbc.O
 TABLEN = bbc_data.TABLEN                          # what every bank starts with
 def blobs():
     rd = lambda n: open(f'{O}/{n}', 'rb').read()

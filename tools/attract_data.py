@@ -8,7 +8,7 @@ sys.path.insert(0, HERE)
 import intro_data as I, lz4pack, toolcfg
 
 O = os.path.join(R, 'build', 'attract')
-CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
+CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
 SEGAH, ACTH = 27, 16                            # the logos' used lines (the rest of the sprites is blank)
 BUFFER = 0xA700                                 # module B's picture buffer, to $C000
 
@@ -146,8 +146,8 @@ def write_inputs():
 
 def assemble(name):
     cc = lambda *a: subprocess.check_call(a, cwd=R)
-    cc(f'{CC}/ca65', '-g', '-I', O, '-I', f'{R}/bbc', '--bin-include-dir', O, '-o', f'{O}/{name}.o', f'{R}/bbc/{name}.s')
-    cc(f'{CC}/ld65', '-C', f'{R}/bbc/attract.cfg', '-o', f'{O}/{name}.bin', f'{O}/{name}.o', '--dbgfile', f'{O}/{name}.dbg')
+    cc(CA65, '-g', '-I', O, '-I', f'{R}/bbc', '--bin-include-dir', O, '-o', f'{O}/{name}.o', f'{R}/bbc/{name}.s')
+    cc(LD65, '-C', f'{R}/bbc/attract.cfg', '-o', f'{O}/{name}.bin', f'{O}/{name}.o', '--dbgfile', f'{O}/{name}.dbg')
     return open(f'{O}/{name}.bin', 'rb').read()
 
 

@@ -38,7 +38,7 @@ _lf = os.environ.get('AB_LAYOUT', os.path.join(os.path.dirname(os.path.abspath(_
 # at $0400 (the C64 version uses $01-$F9 of its zero page).  rad-tools c64-on-bbc/zpmap.py: the remap, its trial-assembly discovery and the NOW-skip check.
 # (X, LIVES: NOW skips an instruction using them, see check_skips)
 ZP = zpmap.ZpRemap(layout=_lf, extra={'X', 'LIVES'}, zp_base=0x20, zp_limit=0x60, var_base=0x0400)
-CA65 = os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65')
+CA65 = toolcfg.tool('CA65')                                   # (CC65_HOME / tools.cfg, else PATH)
 ENEMY = {1: 1, 2: 2, 3: 3, 4: 1, 5: 5}                                      # the enemy file of each level (level 4 reuses level 1's)
 def sprite_constants(level, names):
     """values of the sprite-layout labels (W, EX, Z1, ...) as the full C64 build computes them (they come from INCBIN sizes)"""

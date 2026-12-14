@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 import sim6502 as S, sidsn, toolcfg
 
 O = os.path.join(os.environ['AB_OUT'], 'sfx') if os.environ.get('AB_OUT') else os.path.join(R, 'build', 'sfx')
-CC = toolcfg.value('CC65_HOME', '~/retro/emulators/cc65') + '/bin'
+CA65, LD65 = toolcfg.tool('CA65'), toolcfg.tool('LD65')           # (CC65_HOME / tools.cfg, else PATH)
 BASE, START, END = 0x200, 0x442, 0x6B0          # file load address; the engine is $0442-$06AF (after it: the unused music player)
 SIZES = {'imp': 1, 'acc': 1, 'imm': 2, 'zp': 2, 'zpx': 2, 'zpy': 2, 'rel': 2, 'abs': 3, 'abx': 3, 'aby': 3, 'izx': 2, 'izy': 2, 'ind': 3}
 TABEND = 0x400                                  # the effect tables: $0200-$02FF and $0300-$03FF, 8 bytes per effect in each
@@ -68,8 +68,8 @@ def translate():
 def build():
     translate(); sidsn.write_tables(os.path.join(R, 'build', 'music'))
     cc = lambda *a: subprocess.check_call(a, cwd=R)
-    cc(f'{CC}/ca65', '-g', '-I', O, '-I', f'{R}/build/music', '-I', f'{R}/bbc', '-o', f'{O}/sfx.o', f'{R}/bbc/sfx.s')
-    cc(f'{CC}/ld65', '-C', f'{R}/bbc/sfx.cfg', '-o', f'{O}/SFX.bin', f'{O}/sfx.o', '--dbgfile', f'{O}/sfx.dbg')
+    cc(CA65, '-g', '-I', O, '-I', f'{R}/build/music', '-I', f'{R}/bbc', '-o', f'{O}/sfx.o', f'{R}/bbc/sfx.s')
+    cc(LD65, '-C', f'{R}/bbc/sfx.cfg', '-o', f'{O}/SFX.bin', f'{O}/sfx.o', '--dbgfile', f'{O}/sfx.dbg')
     return open(f'{O}/SFX.bin', 'rb').read()
 
 

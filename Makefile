@@ -1,7 +1,13 @@
 # Altered Beast (C64 source) -> BBC Master port.   make help
-.PHONY: disc disc-test layout level run-level beast run-beast help game run test sim beam boot-test glue equiv profile clean music music-test run-music title-test explosion
+-include tools.cfg
+tilde = $(patsubst ~%,$(HOME)%,$(1))
+RAD_TOOLS ?= $(firstword $(wildcard ../tools/rad-tools ../../tools/rad-tools ../../../tools/rad-tools ../rad-tools))
+override RAD_TOOLS := $(call tilde,$(RAD_TOOLS))
+.PHONY: disc disc-test layout level run-level beast run-beast help game zip run test sim beam boot-test glue equiv profile clean music music-test run-music title-test explosion
 help:
 	@echo "make game       build/AB-GAME.ssd, the game disc for a BBC Master"
+	@echo "make zip        $(ZIP): the double-sided disc (and README.md when there is one)"
+	@printf '%b\n' "$(RELEASE_HELP)"
 	@echo "make disc        build/AB-GAME.dsd: the whole game (5 levels, two sides; ~15 min, levels build in parallel)"
 	@echo "make disc-test   run every level's loaders headless against the .dsd, compare all memory with the build"
 	@echo "make layout     rewrite build/layout.json (same variable addresses in every level); rerun if the level code changes"
@@ -62,5 +68,22 @@ music-test: music
 	python3 -I tools/music_test.py
 run-music: music
 	./run-bbc.sh build/AB-MUSIC.ssd
+
+# --- releases: rad-tools release.mk (make release, make publish TAG=vX.Y.Z, make check-release) ---
+ZIP := build/AlteredBeast-BBC.zip
+zip: $(ZIP)
+$(ZIP): build/AB-GAME.dsd
+	@d=$$(mktemp -d build/zip.XXXXXX) && cp build/AB-GAME.dsd $$d/AlteredBeast-BBC.dsd && { test ! -f README.md || cp README.md $$d/; } && \
+	  (cd $$d && zip -q new.zip *) && mv -f $$d/new.zip $@
+	@unzip -l $@
+RELEASE_NAME := AlteredBeast-BBC
+RELEASE_ZIPS  = $(ZIP)
+RELEASE_BUILD_CMD = $(MAKE) -B disc zip
+-include $(RAD_TOOLS)/mk/port.mk
+ifndef RAD_PORT_MK
+release publish check-release:
+	@echo "$@: needs rad-tools (RAD_TOOLS=/path/to/rad-tools in tools.cfg, or a tools/rad-tools folder beside the ports)" >&2; exit 1
+endif
+
 clean:
 	rm -rf build tools/__pycache__
