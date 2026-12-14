@@ -3,7 +3,7 @@
 usage: equiv_test.py [frames]"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import logic_sim
+import logic_sim, equiv
 WATCH = {'_X': 5, '_Y': 5, 'FRAME': 5, 'ACTION': 5, 'DIR': 5, 'ENEMY': 5, 'HITS': 5, 'EXPAND': 5, 'COUNT': 5, 'SPEED': 5,      # per-actor arrays, with their
          'LIVES': 2, 'ADD': 2, 'SEE': 2, 'BLANKING': 2}                                                                                    # declared sizes (X0)
 SCAL = ['COUNTER', 'ROUND', 'SCROLL', 'XSCROLL', 'STRIP', 'ENDSCROLL', 'SCROLL2', 'TIMEING', 'LEVEL', 'KILLED']
@@ -14,13 +14,6 @@ def script(f):                                                  # a deterministi
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
     a = logic_sim.Game(); b = logic_sim.BbcGame(); a.start_level(1); b.start_level(1)
-    bad = 0
-    for f in range(n):
-        for g in (a, b): g.joy = script(f); g.frame()
-        sa, sb = snap(a), snap(b)
-        if sa != sb:
-            bad += 1
-            if bad <= 5: print(f'frame {f}: differs:', {k: (sa[k], sb[k]) for k in sa if sa[k] != sb[k]})
-    print(f'{n} frames, {bad} frames with a difference' + ('  <- EQUIVALENT' if not bad else ''))
+    bad = equiv.run(a, b, n, script, snap)
     return 1 if bad else 0
 sys.exit(main())

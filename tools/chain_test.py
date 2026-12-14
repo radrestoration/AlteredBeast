@@ -6,7 +6,7 @@ run to LVLEND = 1, the next level's loader starts the game at `newlevel` with sc
 level 5 the game asks for the RESTART loader.   usage: chain_test.py [first level [last level]]   (after make disc)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bbc_sim as B, dfs, util, pickle
+import bbc_sim as B, dfs, util, pickle, chain
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 fs = dfs.read_image(f'{R}/build/AB-GAME.dsd')
 first, last = (int(sys.argv[1]) if len(sys.argv) > 1 else 1), (int(sys.argv[2]) if len(sys.argv) > 2 else 5)
@@ -24,28 +24,23 @@ M = B.Master(T[n]['bl']['start'] if n == 1 else T[n]['bl']['newlevel'], T[n]['lo
 cur = {'n': n}
 S = lambda: {**T[cur['n']]['mid'], **T[cur['n']]['low']}
 def var(name, i=0): return m[S()[name] + i]
+carry = chain.Carry(var, CARRY)
 state = {'stage': 'A', 'log': [], 'carry': None, 'done': False, 'ok': True}
 def fail(msg): print('  FAIL:', msg); state['ok'] = False
 
-def oscli(cpu):
-    a = cpu.x | (cpu.y << 8); s = ''
-    while m[a] != 13: s += chr(m[a]); a += 1
-    w = s.split(); state['log'].append(s)
-    if w[0].upper() == '*LOAD':
-        data = dfs.lookup(fs, w[1])[2]; addr = int(w[2], 16); m[addr:addr + len(data)] = data; return
-    assert w[0].upper() == 'RUN', s
-    load, ex, data = dfs.lookup(fs, w[1])
-    base = w[1].split('.')[-1]
+def run_program(name, load, ex, data):
+    base = name.split('.')[-1]
     if base.endswith('X') and cur['n'] == last and last < 5:
         state['done'] = 'next'; return                                     # (a partial run stops at the next level's loader)
     if base == 'RESTART':
         state['done'] = 'restart'; return
-    m[load:load + len(data)] = data
-    cpu.push(((ex - 1) >> 8) & 255); cpu.push((ex - 1) & 255)             # the OS runs the program: the trap's return goes there
+    chain.os_run(c, m, load, ex, data)                                      # the OS runs the program: the trap's return goes there
     if base.endswith('Y') or base == 'BOOTB': state['stage'] = 'loadingB'
     else:
-        state['stage'] = 'loadingNext'; state['carry'] = [(k, var(k), var(k, 1)) for k in CARRY]
+        state['stage'] = 'loadingNext'; state['carry'] = carry.save()
         state['carry_score'] = state['carry']
+disc = chain.Disc(fs, on_run=run_program)
+def oscli(cpu): state['log'].append(disc.serve(m, cpu)[0])                  # (chain.py: *LOAD and RUN served from the disc image)
 c.traps[0xFFF7] = oscli
 
 M.keys = {'RIGHT'}; c.pc = T[n]['bl']['start'] if n == 1 else T[n]['bl']['newlevel']
@@ -68,8 +63,7 @@ while not state['done'] and state['ok']:
     elif state['stage'] in ('A', 'B') and pc == t['low']['main'] and M.x == 0 and m[t['low']['done']] != last_done:
         last_done = m[t['low']['done']]; pic[state['stage']] += 1; total += 1; sv = S()
         if state.pop('entered', False):                                        # the first picture of the new level: the carried state is there
-            for k, a, b in state['carry']:
-                if (var(k), var(k, 1)) != (a, b): fail(f'{k} was {a},{b} before the level change, {var(k)},{var(k, 1)} after')
+            for msg in carry.check(): fail(msg)
             print(f'  carried over: ' + ', '.join(f'{k}={a:02x}' for k, a, b in state['carry']) + f'; LEVEL = {var("LEVEL")}')
             if var('LEVEL') != cur['n']: fail(f'LEVEL = {var("LEVEL")}')
         if pic[state['stage']] > PICTURE_BUDGET[state['stage']]: fail(f'level {cur["n"]} stage {state["stage"]}: no end after {pic[state["stage"]]} pictures (ENDPH {var("ENDPH")}, ENDSCROLL {var("ENDSCROLL")}, ROUND {var("ROUND")}, COUNTER {var("COUNTER")})'); break

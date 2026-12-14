@@ -9,42 +9,24 @@ DIE=1 take the last life at picture 40 (game over and restart); OVERLAP=1 move p
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim6502 import CPU
+import bbcos
 import build_bbc, bbc_data, level, ab_frames, logic_sim
 from util import symbols, write_png
 R = build_bbc.R; O = build_bbc.O
 KEYS = {'UP': 0x39, 'DOWN': 0x29, 'LEFT': 0x19, 'RIGHT': 0x79, 'FIRE': 0x62, 'COLON': 0x48, 'SLASH': 0x68, 'Z': 0x61, 'X': 0x42, 'RETURN': 0x49}   # internal key numbers
-class Master:
+class Master(bbcos.LightMaster):               # (rad-tools c64-on-bbc/sim/bbcos.py: banks, shadow RAM, CRTC registers, INKEY, the clock)
     def __init__(self, start, syms):
-        self.cpu = CPU(); self.m = self.cpu.m; self.S = syms; self.shadow = bytearray(0x5000); self.x = 0
-        self.banks = {b: bytearray(open(f'{O}/bank{b}.bin', 'rb').read()) for b in range(4, 8)}; self.rom = 4
+        super().__init__({b: open(f'{O}/bank{b}.bin', 'rb').read() for b in range(4, 8)}, rom=4, keynums=KEYS)
+        self.S = syms
         low = open(f'{O}/LOW.bin', 'rb').read(); self.m[0x0E00:0x0E00 + len(low)] = low
         mid = open(f'{O}/MID.bin', 'rb').read(); self.m[0x3000:0x3000 + len(mid)] = mid
         self.m[0x8000:0xC000] = self.banks[4]
-        self.crtc = {12: 0, 13: 0}; self.sel = 0; self.vdu = []; self.keys = set(); self.start = start; self.oslog = []
-        c = self.cpu; c.write_hooks.append(self._hook)
-        c.traps[0xFFEE] = lambda cpu: self.vdu.append(cpu.a)
-        c.traps[0xFFF4] = self._osbyte; c.traps[0xFFF1] = self._osword
-        if 'title' in syms: c.traps[syms['title']] = lambda cpu: None          # nobody at the keyboard: the title screen is passed straight through (tools/attract_test.py tests it)
-    def _hook(self, a, v):
-        m = self.m
+        self.start = start
+        if 'title' in syms: self.cpu.traps[syms['title']] = lambda cpu: None          # nobody at the keyboard: the title screen is passed straight through (tools/attract_test.py tests it)
+    def on_write(self, a, v):
         if a == 0xFE65:                                  # user VIA timer 1 (the beam-position timer): the model has no beam, so it always reads 'in the blank'
-            m[0xFE65] = 5
-        elif a == 0xFE30:
-            self.banks[self.rom][:] = m[0x8000:0xC000]; self.rom = v & 15; m[0x8000:0xC000] = self.banks[self.rom]
-        elif a == 0xFE34:
-            x = (v >> 2) & 1
-            if x != self.x:
-                main = bytes(m[0x3000:0x8000]); m[0x3000:0x8000] = self.shadow; self.shadow[:] = main; self.x = x
-        elif a == 0xFE00: self.sel = v
-        elif a == 0xFE01: self.crtc[self.sel] = v
-    def _osbyte(self, cpu):
-        if cpu.a == 0x81:
-            key = cpu.x ^ 0xFF; pressed = any(KEYS[k] == key for k in self.keys); cpu.x = 0xFF if pressed else 0; cpu.y = 0xFF if pressed else 0
-    def _osword(self, cpu):
-        if cpu.a == 1:                                   # read system clock (centiseconds), 5 bytes
-            cs = cpu.cycles // 20000; p = cpu.x | (cpu.y << 8)
-            for i in range(5): self.m[p + i] = (cs >> (8 * i)) & 255
+            self.m[0xFE65] = 5; return True
+        return False
     def screen(self):
         """160 x 160 logical colours through the CRTC start address (the shadow array holds the screen while ACCCON.X = 0)"""
         mem = self.shadow if self.x == 0 else None

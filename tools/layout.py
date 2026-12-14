@@ -9,10 +9,10 @@ sys.path.insert(0, here)
 import build_bbc_logic as BL
 extra = set(); ptr = set(); names = set()
 for lv in range(1, 6):
-    BL.build.relax = set(); r = BL.build(level=lv); assert r.returncode == 0, (lv, r.stdout, r.stderr)
+    BL.ZP.relax = set(); r = BL.build(level=lv); assert r.returncode == 0, (lv, r.stdout, r.stderr)
     x0 = open(f'{BL.O}/X0DEFS.PDS', encoding='latin1').read() if False else ''
-    extra |= {x.upper() for x in BL.build.extra}; ptr |= BL.remap_vars.ptrs
-    print(lv, len(BL.build.extra), len(BL.remap_vars.ptrs), BL.remap_vars.moved)
+    extra |= {x.upper() for x in BL.ZP.extra}; ptr |= BL.ZP.ptrs
+    print(lv, len(BL.ZP.extra), len(BL.ZP.ptrs), BL.ZP.moved)
 os.makedirs(f'{R}/build', exist_ok=True)
 json.dump({'extra': sorted(extra), 'ptr': sorted(ptr)}, open(f'{R}/build/layout.json', 'w'))
 print('union:', len(extra), len(ptr))

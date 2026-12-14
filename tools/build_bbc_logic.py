@@ -5,7 +5,8 @@ Output: build/bbc/bbclogic.{s,cfg,dbg} and one .bin per ORG block.   usage: buil
 import os, re, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = f'{R}/upstream/GAME'; O = os.environ.get('AB_OUT') or f'{R}/build/bbc'      # (AB_OUT: a scan builds the logic for its own purposes in another directory)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import radtools, toolcfg
+import radtools, toolcfg, zpmap
+import translate as T
 TOOLS = f'{radtools.RAD}/pds2ca65'            # (RAD_TOOLS in tools.cfg)
 sys.path.insert(0, TOOLS)
 import pds2ca65
@@ -17,48 +18,6 @@ def find(L, pat, start=0, regex=False):
 def span(L, a, b, start=0):
     """lines from the one starting with a up to (not including) the first later line containing b"""
     i = find(L, a, start); j = next(k for k in range(i + 1, len(L)) if b in L[k]); return L[i:j]
-LONGBRANCH = '''; long branches: the original's short branches that stop reaching when zero-page variables become absolute (instructions grow by a byte)
-.macro lbcc t
-    bcs :+
-    jmp t
-:
-.endmacro
-.macro lbcs t
-    bcc :+
-    jmp t
-:
-.endmacro
-.macro lbeq t
-    bne :+
-    jmp t
-:
-.endmacro
-.macro lbne t
-    beq :+
-    jmp t
-:
-.endmacro
-.macro lbmi t
-    bpl :+
-    jmp t
-:
-.endmacro
-.macro lbpl t
-    bmi :+
-    jmp t
-:
-.endmacro
-.macro lbvc t
-    bvs :+
-    jmp t
-:
-.endmacro
-.macro lbvs t
-    bvc :+
-    jmp t
-:
-.endmacro
-'''
 # The level's colour table, tile blocks and map are loaded into sideways bank 7 (bbc_data), which is paged in while the logic runs, with the BBC's copy of the
 # C64's character screen and colour RAM (hal_tick.s keeps them in step with the scroll; the level code reads and writes them for the graves).
 DUMMY = {'COLTABLE': 0xA000, 'LNYBBLE': 0x2900, 'BLOCKMEM': 0xA100, 'MAP': 0xA500}
@@ -74,49 +33,12 @@ def retarget_screen(x3):
             if k > i and re.match(r'^[A-Za-z_]', out[k]): break
             for a, b in subs: out[k] = out[k].replace(a, b)
     return out
-LAYOUT = {'extra': set(), 'ptr': set()}
-_lf = os.path.join(os.environ.get('AB_LAYOUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'layout.json')))
-if os.path.exists(_lf):
-    import json; _j = json.load(open(_lf)); LAYOUT = {'extra': set(_j['extra']), 'ptr': set(_j['ptr'])}
-ZP_BASE = 0x20            # zero page $00-$8F is free once BASIC is gone (the logic's pointers and indexed variables: $20-$5F); the renderer uses $60-$8F
-ZP_LIMIT = 0x60
-VAR_BASE = 0x0400         # every other game variable: plain RAM (the C64 version uses $01-$F9 of its zero page)
-def remap_vars(x0, others, extra=()):
-    """X0 allocates ~250 bytes of zero page with the ZP macro from address 1; entries with size 0 are aliases of the NEXT sized entry (per-level overlays).
-    The BBC has far less, so: a group (alias names + the sized variable) goes to a fixed zero-page address if one of its names is in `extra` (stored with
-    STX/STY zp,index or an address used as an 8-bit value: found by trial assembly) or is a pointer used as (name),Y / (name,X) AND the group is at least 2 bytes
-    (SCREEN / COLOUR alias a 1-byte variable in the original and only work because the next variable follows: those get a private zero-page pair instead);
-    everything else is allocated from VAR_BASE by the original ZP macro."""
-    code = '\n'.join('\n'.join(L) for L in others)
-    ptr = set(x.upper() for m in re.finditer(r'\((\w+)(?:\+\d+)?\)\s*,\s*Y|\((\w+)(?:\+\d+)?\s*,\s*X\)', code, re.I) for x in m.groups() if x)
-    remap_vars.ptrs = ptr; ptr = ptr | LAYOUT['ptr']          # (LAYOUT: the union over all levels, so every level has the same variable addresses, see tools/layout.py)
-    extra = set(x.upper() for x in extra) | LAYOUT['extra']
-    out = []; zp = ZP_BASE; moved = []; pend = []
-    def take(n):
-        nonlocal zp
-        a = zp; zp += n; assert zp <= ZP_LIMIT, 'zero page region full'; return a
-    for l in x0:
-        m = re.match(r'^\s+ZP\s+(\w+)\s*,\s*(\d+)', l)
-        if m and int(m.group(2)) == 0: pend.append((l, m.group(1))); continue
-        if m:
-            size = int(m.group(2)); group = [n for _, n in pend] + [m.group(1)]
-            if any(n.upper() in extra for n in group) or (size >= 2 and any(n.upper() in ptr for n in group)):
-                a = take(size)
-                for n in group: out.append(f'{n}\tEQU\t&{a:02X}\t; zero page')
-                moved.append((tuple(group), a))
-            else:
-                pn = [n for n in group if n.upper() in ptr]
-                if pn:                                              # pointer overlaying a variable that is too small: private pair
-                    a = take(2)
-                    for n in pn: out.append(f'{n}\tEQU\t&{a:02X}\t; zero page pointer (private pair)')
-                    moved.append((tuple(pn), a))
-                out.extend(f'{ln}' for ln, n in pend if n not in pn); out.append(l)
-            pend = []; continue
-        out.extend(x for x, _ in pend); pend = []
-        if re.match(r'^VARS\s*=\s*1\s*$', l.split(';')[0].rstrip()): out.append(f'VARS\t=\t&{VAR_BASE:04X}')
-        else: out.append(l)
-    remap_vars.moved = moved
-    return out
+_lf = os.environ.get('AB_LAYOUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'layout.json'))
+# zero page $00-$8F is free once BASIC is gone (the logic's pointers and indexed variables: $20-$5F; the renderer uses $60-$8F); every other game variable is plain RAM
+# at $0400 (the C64 version uses $01-$F9 of its zero page).  rad-tools c64-on-bbc/zpmap.py: the remap, its trial-assembly discovery and the NOW-skip check.
+# (X, LIVES: NOW skips an instruction using them, see check_skips)
+ZP = zpmap.ZpRemap(layout=_lf, extra={'X', 'LIVES'}, zp_base=0x20, zp_limit=0x60, var_base=0x0400)
+CA65 = os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65')
 ENEMY = {1: 1, 2: 2, 3: 3, 4: 1, 5: 5}                                      # the enemy file of each level (level 4 reuses level 1's)
 def sprite_constants(level, names):
     """values of the sprite-layout labels (W, EX, Z1, ...) as the full C64 build computes them (they come from INCBIN sizes)"""
@@ -131,38 +53,9 @@ def sprite_constants(level, names):
 def build(level=1, hal=None, defs=()):
     for _ in range(8):
         r = _build(level, hal, defs)
-        if r.returncode == 0 or not _discover(): break
-    if r.returncode == 0: check_skips()
+        if r.returncode == 0 or not ZP.discover(O, CA65): break
+    if r.returncode == 0: ZP.check_skips(O, CA65)
     return r
-def check_skips():
-    """the original's NOW is the opcode of BIT abs: it skips the next instruction, which therefore must be 2 bytes.  A variable moved out of zero page makes that
-    instruction 3 bytes and the skip lands inside it (add the variable to build.extra)"""
-    lst = f'{O}/bbclogic.lst'
-    subprocess.run([os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65'), '-i', 'bbclogic.s', '-o', os.devnull, '-l', lst, '--list-bytes', '16'], cwd=O, check=True)
-    rows = [re.match(r'^[0-9A-F]{6}r?\s+\d\s\s((?:[0-9A-Frx]{2} )*) *(.*)$', l) for l in open(lst, encoding='latin1').read().split('\n')]
-    rows = [(len(m.group(1).split()), m.group(2).strip()) for m in rows if m]
-    used = 0; bad = []
-    for i, (n, text) in enumerate(rows):
-        if not (re.match(r'NOW\b', text) and n): continue
-        used += 1
-        size, what = next((k, t) for k, t in rows[i + 1:] if k)
-        if size != 2: bad.append(what)
-    assert used and not bad, f'NOW would skip into the middle of: {bad}'
-def _discover():
-    """assemble and look at 'Range error' / 'Illegal addressing mode' lines: names of moved variables on them must go back to zero page"""
-    ca = subprocess.run([os.path.join(toolcfg.value('CC65_HOME', '~/retro/emulators/cc65'), 'bin', 'ca65'), '-i', 'bbclogic.s', '-o', os.devnull], cwd=O, capture_output=True, text=True)
-    before = (len(build.extra), len(build.relax))
-    x0 = open(f'{O}/X0DEFS.PDS', encoding='latin1').read(); names = set(re.findall(r'^\s+ZP\s+(\w+)', x0, re.M)); new = set()
-    for l in ca.stdout.split('\n') + ca.stderr.split('\n'):
-        mb = re.match(r'^(\S+)\((\d+)\): Error: Range error \(-?\d+ not in \[-128\.\.127\]\)', l)
-        if mb: build.relax.add((mb.group(1), int(mb.group(2)))); new.add('__relax')
-        m = re.match(r'^(\S+)\((\d+)\): Error: (Range error|Illegal addressing)', l)
-        if not m or mb: continue
-        try: line = open(f'{O}/{m.group(1)}').read().split('\n')[int(m.group(2)) - 1]
-        except OSError: continue
-        new |= {i for i in re.findall(r'[A-Za-z_]\w*', line.split(';')[0]) if i in names}
-    build.extra |= (new - {'__relax'}); return (len(build.extra), len(build.relax)) != before
-build.extra = {'X', 'LIVES'}; build.relax = set()      # (X, LIVES: NOW skips an instruction using them, see check_skips)
 def _build(level=1, hal=None, defs=()):
     os.makedirs(O, exist_ok=True)
     X0 = text('X0.DIS'); X2 = text('X2.DIS'); SC = text('SCOPY2.PDS')
@@ -195,7 +88,7 @@ def _build(level=1, hal=None, defs=()):
     k = find(sc, 'REVERSETABLE')
     sc = sc[:k]
     others = [flow, sc, text('X3.DIS'), text('X4.DIS'), text('X5.DIS'), text(f'LEVEL{level}.PDS'), text(f'ENEMY{ENEMY[level]}.PDS')]
-    x0 = remap_vars(x0, others, build.extra)
+    x0 = ZP.remap(x0, others)
     parts = [('X0DEFS', x0), ('FLOW', flow), ('SCOPY2X', sc)]
     for name, L in parts: open(f'{O}/{name}.PDS', 'w', newline='').write('\r\n'.join(L) + '\r\n')
     x3 = retarget_screen(text('X3.DIS')); a = find(x3, 'ETOPLEFT'); b = find(x3, 'ESPRITECOLOUR')
@@ -235,14 +128,14 @@ def _build(level=1, hal=None, defs=()):
     k = next(i for i, l in enumerate(out) if re.match(r'^NEWPC\s+EQU', l)); out.insert(k + 1, '\tORG\tNEWPC')
     open(f'{O}/LEVELX.PDS', 'w', newline='').write('\r\n'.join(out) + '\r\n')
     files = [f'{O}/X0DEFS.PDS', f'{O}/FLOW.PDS', f'{O}/SCOPY2X.PDS', f'{O}/X3X.PDS'] + [f'{G}/{f}' for f in ('X4.DIS', 'X5.DIS')] + [f'{O}/LEVELX.PDS', f'{G}/ENEMY{ENEMY[level]}.PDS']
-    r = subprocess.run([sys.executable, '-I', f'{TOOLS}/pds2ca65.py', '-I', G, '-o', O, '--unit', 'bbclogic'] + files, capture_output=True, text=True)
+    r = T.run_pds2ca65(radtools.RAD, G, O, 'bbclogic', files, capture=True)
     unit = open(f'{O}/bbclogic.s').read()
-    open(f'{O}/bbclogic.s', 'w').write(LONGBRANCH + unit)
-    for (fn, ln) in sorted(build.relax):                                    # branches that no longer reach now that variables are absolute (1 byte longer)
-        path = f'{O}/{fn}'; lines = open(path).read().split('\n'); lines[ln - 1] = re.sub(r'^(\s*)(b(?:cc|cs|eq|ne|mi|pl|vc|vs))\b', r'\1l\2', lines[ln - 1]); open(path, 'w').write('\n'.join(lines))
+    open(f'{O}/bbclogic.s', 'w').write(zpmap.LONGBRANCH + unit)
+    ZP.apply_relax(O)                                                       # branches that no longer reach now that variables are absolute (1 byte longer)
     hal = hal if hal is not None else [f'{R}/bbc/hal_sim.s', f'{R}/bbc/hal_tick.s']
     with open(f'{O}/bbclogic.s', 'a') as f:
+        f.write(f'.include "{radtools.RAD}/c64-on-bbc/hal/input_os.inc"\n')               # (TESTKEY, KEYS: the key table in hal_game.s's JOYGET)
         for h in hal: f.write(f'.include "{h}"\n')
-    return subprocess.run([sys.executable, '-I', f'{TOOLS}/pds_link.py', f'{O}/bbclogic.s'] + [x for d in defs for x in ('-D', d)], capture_output=True, text=True)
+    return T.link(radtools.RAD, f'{O}/bbclogic.s', defs)
 if __name__ == '__main__':
     r = build(int(sys.argv[1]) if len(sys.argv) > 1 else 1); print(r.stdout[-1200:]); print(r.stderr[-1500:])

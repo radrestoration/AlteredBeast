@@ -1,6 +1,5 @@
 ; The game layer that lives in MID with the logic (runs with ACCCON.X = 0): what the C64's raster IRQ and joystick routine did for the logic.
 ; Included at the end of the logic unit (build_bbc_logic.py). Real input; the scroll tick counts ticks for the renderer.
-OSBYTE = $FFF4
 
 SFX_INIT  = $B400               ; the sound effects: bank 6 (bbc/sfx.s); the logic runs with bank 7 paged
 SFX_FRAME = $B403
@@ -36,26 +35,7 @@ EXPOK:          .byte $FF       ; 1: the last explosion step has been drawn, the
 ; Keys stand in for player 1's joystick (UP DOWN LEFT RIGHT FIRE: 2-byte arrays, the original reads CIA port 1 into them; player 2 is idle).  Each action has two keys,
 ; both always active: the BBC games' usual Z X : / RETURN, and the cursor keys with SPACE.  The numbers are internal key numbers (INKEY(-n) is the number + 1).
 ; To change a key, edit the table in JOYGET.
-.macro TESTKEY keynum           ; X = $FF if that key is down
-    ldx #(keynum ^ $FF)
-    ldy #$FF
-    lda #$81                    ; OSBYTE 129: INKEY(-n)
-    jsr OSBYTE
-    cpx #$FF
-.endmacro
-.macro KEYS key1, key2, var     ; var = 1 if either key is down
-    .local yes, done
-    TESTKEY key1
-    beq yes
-    TESTKEY key2
-    beq yes
-    lda #0
-    beq done
-yes:
-    lda #1
-done:
-    sta var
-.endmacro
+; (the TESTKEY and KEYS macros: rad-tools c64-on-bbc/hal/input_os.inc, included before this file by tools/build_bbc_logic.py)
 JOYGET:
     ;     BBC  cursor
     KEYS $48, $39, UP           ; :      up       (jump)
