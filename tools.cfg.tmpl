@@ -1,0 +1,22 @@
+# External tools for the Altered Beast build and run scripts.
+#
+# Copy this file to tools.cfg (not checked in) and set what you need.
+# Without tools.cfg - or for anything left unset - the environment is used,
+# else the plain name from PATH.
+#
+# One NAME=value a line, no spaces around '=': run-bbc.sh sources this file
+# and the Python tools read it. Use absolute paths, or ~/ at the start.
+
+# cc65 (ca65, ld65): the folder holding bin/ca65 and bin/ld65.
+# tools/music_build.py and tools/attract_data.py fall back to ~/retro/emulators/cc65
+# when it is unset, so set it here or in the environment (CC65_HOME=/usr for a
+# packaged cc65).
+#CC65_HOME=~/retro/emulators/cc65
+
+# b-em (BBC), for run-bbc.sh. BEM_DIR: run it from this directory (where its roms/ are).
+#BEM=./b-em
+#BEM_DIR=~/retro/emulators/b-em
+
+# the shared rad-tools folder. Leave unset to use a tools/rad-tools (or rad-tools)
+# folder beside the ports.
+#RAD_TOOLS=~/retro/tools/rad-tools
