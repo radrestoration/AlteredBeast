@@ -109,6 +109,8 @@ botpal = * - 2
     jsr TUNE_FRAME
     ; fall through
 keys:
+    lda nokeys                      ; (the high score name entry reads the keyboard itself)
+    bne @idle
     lda #$03
     sta SYSVIA_B                    ; keyboard autoscan off
     lda #$7F
@@ -130,6 +132,8 @@ keys:
 @done:
     jsr @restore
     rts
+@idle:
+    rts
 @restore:
     lda #$0B
     sta SYSVIA_B
@@ -144,6 +148,8 @@ keys:
     txs
     sec
     rts
+
+nokeys: .byte 0                     ; 1: the start keys are not looked at
 
 frame:                              ; a frame with nothing to draw
     jsr vsync

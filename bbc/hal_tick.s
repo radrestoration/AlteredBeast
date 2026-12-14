@@ -20,7 +20,7 @@ XWAS:       .res 5
 
 frame_irq:
     ldx #1                      ; a player who has just lost a life cannot be hit while BLANKING counts down (the original does this in its sprite multiplexer; it also
-@bl:lda BLANKING,x              ; flashes the player, which is not done here).  255 = held.
+@bl:lda BLANKING,x              ; flashes the player: get_desc hides it while bit 2 is clear).  255 = held.
     beq @nb
     cmp #255
     beq @nb

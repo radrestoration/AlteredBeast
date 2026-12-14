@@ -3,7 +3,7 @@
 usage: build_logic.py [hal_file]   (default bbc/hal_sim.s)"""
 import os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = f'{R}/upstream/GAME'; O = (os.environ['AB_OUT'] + '_full') if os.environ.get('AB_OUT') else f'{R}/build/logic'
-TOOLS = os.path.expanduser('~/retro/tools/pds2ca65')
+TOOLS = os.path.expanduser('~/retro/tools/rad-tools/pds2ca65')
 def build(hal=None, level=1, defs=()):
     os.makedirs(O, exist_ok=True)
     subprocess.check_call([sys.executable, '-I', f'{TOOLS}/pds2ca65.py', '-I', G, '-o', O, '--unit', 'ablogic'] + [f'{G}/{f}' for f in ('X0.DIS', 'X1.DIS', 'X2.DIS', 'X3.DIS', 'X4.DIS', 'X5.DIS', f'LEVEL{level}.PDS', f'ENEMY{ {1: 1, 2: 2, 3: 3, 4: 1, 5: 5}[level] }.PDS')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -88,8 +88,7 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - The wolf (white sprite) has its light grey drawn red, or it is a shapeless white blob (`bbc_data.enemy_logical`).
 - Awaiting the user's b-em check of: HUD tearing and the bottom-left glitch (interlace fix), the map corruption fix.
 - Frames converted: those level 1 uses in random play, as the man and as the beast (frames never reached are blank).
-- Not done: levels 2-5 beast forms, the panel's face sprite, sound, player 2, levels 2-5, double-width actors, 1 px actor
-  positioning, the wolf's flashing colour.
+- Not done (2026-12-12): the panel's face sprite, player 2, double-width actors, 1 px actor positioning, the wolf's flashing colour.  (Beast forms of levels 2-3 checked 2026-12-12: BEAST=1 picture check passes.)
 - Not verified on real hardware.
 
 ## Intro tune (stand-alone test, 2026-12-10)
@@ -201,3 +200,10 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - Tests: `make disc-test` (tools/disc_test.py: every loader of every level vs the build, all identical), `NEWLEVEL=1 LEVEL=n AB_OUT=build/L<n> python3 -I tools/bbc_sim.py 3` (entered as the loader does; checks the carried state).  tools/dsd.py reads the image.
 - Needs a double-sided 80-track drive (side 1 = drive 2).  Nothing run in b-em / on hardware.
 - STILL TO DO: running a whole chain level 1 -> 2 in the simulator (stage_test stops at LVLEND), end-of-level frame sets of levels 2-5 are built but only loader-checked (no boss-fight run), intermission/ending screens (not in the source), a stage-B scan check for 2-5.
+
+## High score table (2026-12-12)
+- Original: upstream/GAME/X0.DIS "high score table stuff" (CHECKPLAYER insertion, DISPLAYHIGH page, 7 entries ordered by OFFSET, name entry in X4 by joystick).  Ported as bbc/attract_hs.s (part of module A, bank 4: no LOW cost).  Name is TYPED here (A-Z, SPACE, DELETE, RETURN), a deliberate change (user chose it).
+- Table in main RAM $0A50-$0A8B (marker A5 5A 3C C3 = valid, else reset to the original's start table); lasts until power-off.  Game score arrives in PERSIST ($0A48/4A/4C = lo/mid/hi, round at $0A4E): low.s `gosave` (TITLE segment) is called by `leave` (game lost in a later level / stage B, then LOSTFLAG = 2) and by `title` when lost = 1 (lost in place in level 1).  lost = 2 means "already saved".
+- Flow: gameover scene = hs_insert (score then zeroed) -> name entry first (a start key on the GAME OVER page would lose it) -> GAME OVER page -> table; the table also follows the controls page in the title loop.  nokeys (attract_common.s) switches the start-key check off during name entry; `armed` is cleared afterwards.
+- Test: `PRESS=1000 SCORE=00123401 KEYSCRIPT=80:90:61,100:110:41,120:130:37 HSDUMP=1 python3 -I tools/attract_test.py <dir> 2` (SCORE = hi mid lo round in hex; KEYSCRIPT = frame:until:key hex; lost must be 2, 1 would overwrite the preset).  Verified: rank 1 insert, name ZAP, delete + early RETURN, non-qualifying score, banks identical.  `make disc` + `make disc-test`: ALL IDENTICAL.  TITLE segment 0x1A7 of 0x200.
+- Not run in b-em / on hardware.  pds2ca65 moved to ~/retro/tools/rad-tools/pds2ca65 (paths in tools/build_logic.py and build_bbc_logic.py updated).

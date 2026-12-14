@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the BBC Master version's binaries into build/bbc: MID.bin (logic, load $3000), LOW.bin (renderer + main loop, load $0E00), bank4..7.bin (sideways RAM at $8000).
 usage: build_bbc.py"""
-import os, subprocess, sys
+import os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_bbc_logic as BL, bbc_data, sfx_build
 from util import symbols
@@ -27,6 +27,7 @@ def main():
     with open(f'{O}/logic_syms.inc', 'w') as f:
         for ours, theirs in SYMS.items(): f.write(f'{ours} = ${sym[theirs.upper()]:04X}\n')
         f.write(f'START_ACT = {sym["START_ACT"]}\n' if 'START_ACT' in sym else '')
+    if not os.path.exists(f'{O}/cmds.inc'): shutil.copy(f'{R}/bbc/cmds_default.inc', f'{O}/cmds.inc')      # (a level of the double-sided disc has its own, written by make_disc.py; NOT in bbc/: ca65 looks beside the including file first)
     data = bbc_data.build(lvl=LVL)
     open(f'{O}/logic_syms.inc', 'a').write(open(f'{O}/mapw.inc').read())
     subprocess.check_call([f'{CC}/ca65', '-g', '-I', O, '-I', f'{R}/bbc', *[x for k in ('RS0', 'TX0', 'BEAST', 'LEVEL') if os.environ.get(k) for x in ('-D', f'{"LVL" if k == "LEVEL" else k}={os.environ[k]}')], '-o', f'{O}/low.o', f'{R}/bbc/low.s'], cwd=R)

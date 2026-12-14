@@ -350,17 +350,25 @@ controls:
     lda #<350
     ldx #>350
     jsr wait
-    jsr blank
+    jsr hs_show                      ; then the high scores
     clc
     rts
 gameover:
-    lda #<over_page
+    jsr hs_init                      ; a score that gets into the table: the name first (it would be lost if a start key left this page)
+    jsr hs_insert
+    lda #0
+    sta PSL                          ; (the score is used up)
+    sta PSM
+    sta PSH
+    bcc :+
+    jsr hs_name
+:   lda #<over_page
     ldx #>over_page
     jsr page
     lda #150
     ldx #0
     jsr wait
-    jsr blank
+    jsr hs_show
     clc
     rts
 
@@ -492,6 +500,7 @@ logo_at: .word 0
 line_at: .word 0
 page_at: .word 0
 
+.include "attract_hs.s"
 .include "pages.inc"
 eyemap:  .incbin "eyemap.bin"
 eyeset0: .incbin "eyeset0.bin"

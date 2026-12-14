@@ -19,7 +19,11 @@ F_F5   = 40
 F_ATT6 = 48
 
 title:
-    ldx #0
+    lda lost                        ; 1: a game lost in place (from the first level): keep its score for the table (2: the reboot has done it)
+    cmp #1
+    bne :+
+    jsr gosave
+:   ldx #0
 :   lda mode_text,x
     jsr OSWRCH
     inx

@@ -34,6 +34,11 @@ for n in range(1, 6):
     junk = lambda: (m.__setitem__(slice(0x0E00, 0x8000), b'\xA5' * 0x7200), [M.banks[b].__setitem__(slice(0, 0x4000), b'\xA5' * 0x4000) for b in M.banks], m.__setitem__(slice(0x8000, 0xC000), M.banks[M.rom]))
     junk(); m[0x0A02] = 7
     ra = {'LOW': open(f'{d}/LOW.bin', 'rb').read(), 'MID': open(f'{d}/MID.bin', 'rb').read(), **{b: open(f'{d}/bank{b}.bin', 'rb').read() for b in range(4, 8)}}
+    import make_disc, re                      # the commands the game issues are the ones this level's cmds.inc names (ca65 once picked bbc/'s default over it)
+    for cmd in re.findall(r'"(RUN [^"]+)"', make_disc.cmds(n)): ok &= (cmd.encode() + b'\r') in ra['LOW'] + open(f'{d}/LOW.bin.tit6', 'rb').read() or print(f'  LOW lacks {cmd!r}') or False
+    import re                                  # the commands the game issues are the ones this level's cmds.inc names (ca65 once picked bbc/'s default over it)
+    for cmd in re.findall(r'"(RUN [^"]+)"', open(f'{d}/cmds.inc').read()):
+        if (cmd.encode() + b'\r') not in ra['LOW'] + open(f'{d}/LOW.bin.tit6', 'rb').read(): print(f'  LOW lacks {cmd!r}'); ok = False
     first = dsd.lookup(fs, ':0.!BOOT' if n == 1 else f'{":0." if n <= 2 else ":2."}L{n}X')[2]
     files, cyc = run_loader(M, first, bl['start'] if n == 1 else bl['newlevel'], f'level {n} A')
     print(f'level {n}: first stage: {files} files, {cyc / 2e6:.1f} s of CPU'); ok &= same('LOW', m[0x0E00:0x0E00 + len(ra['LOW'])], ra['LOW']) & same('MID', m[0x3000:0x3000 + len(ra['MID'])], ra['MID'])

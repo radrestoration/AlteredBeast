@@ -12,7 +12,7 @@ PRE = {0: ':0.', 1: ':2.'}
 def cmds(n):
     """cmds.inc for level n's LOW: the commands it runs (bbc/low.s).  Every name carries its drive."""
     pre = lambda k: PRE[SIDE[k]]
-    c = [f'HAVE_NEXT = {int(n < 5)}', 'CMD_STAGE: .byte "RUN %s", 13' % (':0.BOOTB' if n == 1 else f'{pre(n)}L{n}Y'), 'CMD_RESTART: .byte "RUN :0.RESTART", 13']
+    c = [f'HAVE_NEXT = {int(n < 5)}', 'CMD_STAGE: .byte "RUN %s", 13' % (':0.BOOTB' if n == 1 else f'{pre(n)}L{n}Y'), '.segment "TITLE"                   ; (only the level change uses these: bank 6 has the room)', 'CMD_RESTART: .byte "RUN :0.RESTART", 13']
     if n < 5: c.append(f'CMD_NEXT: .byte "RUN {pre(n + 1)}L{n + 1}X", 13')
     return '\n'.join(c) + '\n'
 def build_levels(reuse):

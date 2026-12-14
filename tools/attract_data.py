@@ -94,7 +94,7 @@ def credits():
     return [text[i:i + 40].decode() for i in range(0, len(text), 40)]
 
 
-def page(f, label, rows):
+def page(f, label, rows, end=True):
     """rows: (screen row, 40-column text) -> row, first column, characters (less 32), 255; the page ends with 255"""
     f.write(f'{label}:\n')
     for row, s in rows:
@@ -102,7 +102,7 @@ def page(f, label, rows):
         col = len(s) - len(s.lstrip()); s = s.strip()
         assert col + len(s) <= 40 and all(32 <= ord(c) < 96 for c in s), s
         f.write(f'    .byte {row},{col},' + ','.join(str(ord(c) - 32) for c in s) + ',255\n')
-    f.write('    .byte 255\n')
+    f.write('    .byte 255\n' if end else f'{label}_end:\n')
 
 
 def centred(s):
@@ -138,6 +138,10 @@ def write_inputs():
                                  (23, centred('OR CURSOR KEYS AND SPACE')),
                                  (26, centred('PRESS RETURN TO PLAY'))])
         page(f, 'over_page', [(15, centred('GAME OVER'))])
+        page(f, 'hs_head', [(10, ' ' * 8 + 'RANK    SCORE  RD. NAME')], end=False)          # the high score table (bbc/attract_hs.s): the original's layout
+        page(f, 'hs_foot', [(28, centred('PRESS RETURN TO PLAY'))], end=False)
+        page(f, 'entry_page', [(10, centred('NEW HIGH SCORE')), (13, centred('ENTER YOUR NAME')), (17, ' ' * 18 + '___'), (22, centred('RETURN WHEN DONE'))])
+        f.write('ranktxt:\n' + ''.join('    .byte ' + ','.join(str(ord(c) - 32) for c in f' {i}{sfx}') + '\n' for i, sfx in enumerate(['ST', 'ND', 'RD', 'TH', 'TH', 'TH', 'TH'], 1)))
 
 
 def assemble(name):

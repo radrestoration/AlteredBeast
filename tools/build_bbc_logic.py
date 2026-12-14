@@ -4,7 +4,7 @@ X5 enemies, LEVELn, ENEMYn, SCOPY2's sprite-copy control flow, and the game-flow
 Output: build/bbc/bbclogic.{s,cfg,dbg} and one .bin per ORG block.   usage: build_bbc_logic.py [level]"""
 import os, re, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); G = f'{R}/upstream/GAME'; O = os.environ.get('AB_OUT') or f'{R}/build/bbc'      # (AB_OUT: a scan builds the logic for its own purposes in another directory)
-TOOLS = os.path.expanduser('~/retro/tools/pds2ca65'); sys.path.insert(0, TOOLS); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.expanduser('~/retro/tools/rad-tools/pds2ca65'); sys.path.insert(0, TOOLS); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pds2ca65
 def text(name): return pds2ca65.load_text(f'{G}/{name}')
 def find(L, pat, start=0, regex=False):
@@ -216,6 +216,9 @@ def _build(level=1, hal=None, defs=()):
         lv[i], k = re.subn(r'^(\s+)STA(\s+)\(SCREEN\),Y', r'\1JSR\2PUTSCREEN', l); n += k
     assert n == (33 if level == 1 else n), n
     build.screen_writes = n
+    hit = [i for i, l in enumerate(lv) if re.match(r'^MAKENEWSET\s', l)]; assert len(hit) == (1 if level in (1, 2) else 0), hit      # (levels 1-2's end monster)
+    for h in hit: lv[h:h + 1] = ['MAKENEWSET\tRTS\t; (BBC: the end monster is drawn from the frames, not from the C64 character set, which the original swaps at CHARSET = &F800: here that is the OS ROM,',
+                             '\t; and the characters of levels 2-5 reach the I/O page there)', '\t' + lv[h].split(None, 1)[1]]
     for l in lv:                                          # the C64 level data (colour table, blocks, map) is only read by the C64's tile plotting: not in MID, just the labels
         t = l.split(';')[0]
         m = re.match(r'^(COLTABLE|LNYBBLE|BLOCKMEM|MAP)\s+INCBIN', t)

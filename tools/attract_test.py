@@ -21,7 +21,9 @@ banks = {b: bytearray(open(f'{O}/bank{b}.bin', 'rb').read()) for b in range(4, 8
 want = {b: bytes(banks[b]) for b in banks}
 for b in (4, 5): banks[b][:] = bytes([0x5A]) * 0x4000                 # the title must not rely on what the game left there
 
-PRESS_AT = int(os.environ.get('PRESS', 2400)); CYC = 40000         # frames; CPU cycles a frame
+PRESS_AT = int(os.environ.get('PRESS', 2400)); CYC = 40000
+SCRIPT = [tuple(int(x, 16) if i == 2 else int(x) for i, x in enumerate(e.split(':'))) for e in os.environ.get('KEYSCRIPT', '').split(',') if e]   # frame:until:key (internal key number, hex) typed on the keyboard
+SCORE = os.environ.get('SCORE')      # hex digits hhmmll (+ round): the game's score as the game left it in PERSIST         # frames; CPU cycles a frame
 
 
 class Hw(CPU):
@@ -60,7 +62,8 @@ def io_read(a):
         return 0x40
     if a == 0xFE4F:
         held = frame[0] < 30 or frame[0] >= PRESS_AT
-        return 0x80 if ddra[0] == 0x7F and key[0] in (0x49, 0x62) and held else 0
+        typed = any(a <= frame[0] < b and k == key[0] for a, b, k in SCRIPT)
+        return 0x80 if ddra[0] == 0x7F and (key[0] in (0x49, 0x62) and held or typed) else 0
     return 0
 c.io_read = io_read
 def hook(a, v):
@@ -159,6 +162,7 @@ def snap(f):
         Image.fromarray(np.array(PAL, np.uint8)[img].repeat(2, 0)).save(f'{out}/frame{f:04d}.png')
 
 c.m[syms['lost']] = LOST
+if SCORE: c.m[0x0A4C], c.m[0x0A4A], c.m[0x0A48], c.m[0x0A4E] = (int(SCORE[i:i + 2], 16) for i in (0, 2, 4, 6))
 page(6)                                                           # (restart pages the title's bank in)
 c.sp = 0xFF; c.push(0xFF); c.push(0xFD); c.pc = syms['title']
 last = -1; n = 0; tunecalls = 0
@@ -175,4 +179,6 @@ for b in (4, 5, 6, 7):
     cur = bytes(banks[b])
     bad = [i for i in range(0x4000) if cur[i] != want[b][i]]
     assert not bad, f'bank {b} differs from the game\'s at ${0x8000 + bad[0]:04X} ({len(bad)} bytes)'
+if os.environ.get('HSDUMP'):
+    hs = bytes(c.m[0x0A50:0x0A8C]); print('table RAM', hs.hex(), '| game score now', c.m[0x0A4C:0x0A4F].hex())
 print(f'ended at frame {frame[0]} (pressed at {PRESS_AT}); banks 4-7 identical to the game\'s; $3000 intact; {len(got)} bytes to the sound chip')

@@ -450,7 +450,8 @@ resume:                            ; (the loader jumps here)
     sta done
     jmp main
 
-.include "cmds.inc"                ; the OS commands that start the other loaders (tools/make_disc.py writes its own into the build directory)
+.include "cmds.inc"                ; the OS commands that start the other loaders (tools/make_disc.py writes its own into the build directory; all but CMD_STAGE go to the TITLE segment)
+.segment "LOW"
 
 logic_frame:
     jsr frame_irq
@@ -485,7 +486,14 @@ vdu_end:
 leave:                             ; X = 0: the level has been completed, 1: the game is lost
     txa
     beq level_done
+    jsr gosave                     ; (the score is for the high score table: 2 = already saved)
+    lda #2
     jmp reboot
+gosave:                            ; a lost game: the score and the round, for the high score table (the title's module reads PERSIST)
+    jsr persist_save
+    lda #LVL
+    sta PERSIST + 14
+    rts
 level_done:                        ; the level has been completed: the next level's files (its loader: cmds.inc), or the title again after the last
 .if HAVE_NEXT
     jsr persist_save

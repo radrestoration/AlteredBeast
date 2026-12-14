@@ -15,6 +15,13 @@ get_desc:
     lda LIVES,x                    ; a man: needs lives
     bne :+
     rts
+:   lda BLANKING,x                ; just lost a life: flashing while it counts down (255 = held, not flashing)
+    beq :+
+    cmp #255
+    beq :+
+    and #4
+    bne :+
+    rts
 :   lda GFRAME,x
     cmp #MANN
     bcc :+
