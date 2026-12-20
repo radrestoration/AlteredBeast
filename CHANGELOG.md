@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 - unreleased
+## v0.9.0 - unreleased
 
 First release, for the BBC Master 128 (not yet tried in b-em or on real hardware):
 
