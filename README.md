@@ -2,9 +2,10 @@
 
 A **BBC Master 128 port** of **Altered Beast** for the Commodore 64 (the C64 version written by Michael J Archer in 1989).
 
-This is an AI port using Claude by Rad Restoration - contact@radrestoration.com.
+Beta work in progress by Rad Restoration - contact@radrestoration.com.
 
-Work in progress. It has been checked only in a headless simulator of the Master 128 (all five levels played through, the loaders served from the real disc image). It has **not** yet been run in b-em or on real hardware.
+This playable, but the graphics need work - they are somewhat naive 8 colour conversions from the Commodore 64
+graphics, but is released for purposes of feedback. 
 
 <p align="center">
   <img src="screenshots/title.png" alt="The title screen with the high score table" width="18%">
@@ -14,13 +15,22 @@ Work in progress. It has been checked only in a headless simulator of the Master
 
 ## Copyright and Ownership
 
-Altered Beast is Sega's game. The C64 version was written by Michael J Archer (the upstream readme gives "Code started on 25th July 1989, last edit on 11th September 1989"); this port is built from his source, which he published at https://github.com/milkeybabes/Altered-Beast. The C64 source is not part of this repository: it is fetched (the build expects it in `upstream/`), and the release zip contains only the BBC disc built from it. The upstream repository has no licence file, so nothing is said here about the terms of the original.
+Altered Beast is Sega's game. The C64 version was written by Michael J Archer (the upstream readme gives "Code started on 25th July 1989, last edit on 11th September 1989"); this port is built from his source, which he published at <https://github.com/milkeybabes/Altered-Beast>. The C64 source is not part of this repository: it is fetched (the build expects it in `upstream/`), and the release zip contains only the BBC disc built from it. The upstream repository has no licence file, so nothing is said here about the terms of the original.
 
 The title tune is credited in the source to Martin Walker.
 
 ## Download
 
 `make zip` builds the release zip (see Building). Published releases are on [GitHub Releases](https://github.com/radrestoration/AlteredBeast/releases).
+
+### Controls
+
+| | keyboard (either set) |
+|---|---|
+| left / right | Z / X, or the cursor keys |
+| up (jump) / down (crouch) | `:` / `/`, or the cursor keys |
+| fire (punch) | RETURN, or SPACE |
+| name entry (high score) | letters, DELETE, RETURN |
 
 ## BBC Micro Port Notes
 
@@ -36,17 +46,6 @@ The game logic is the original's, translated to 6502 assembler for the BBC; the 
 ## Running the BBC version
 
 With b-em (Master 128, double-sided 80-track disc): `make run`. On a real Master 128: write `AlteredBeast-BBC.dsd` to a disc and SHIFT+BREAK. Press RETURN at the title.
-
-### Controls
-
-| | keyboard (either set) |
-|---|---|
-| left / right | Z / X, or the cursor keys |
-| up (jump) / down (crouch) | `:` / `/`, or the cursor keys |
-| fire (punch) | RETURN, or SPACE |
-| name entry (high score) | letters, DELETE, RETURN |
-
-## Building
 
 You need cc65 (`ca65`, `ld65`), Python 3 (with numpy) and rad-tools (the shared loader and disc image writer). Copy `tools.cfg.tmpl` to `tools.cfg` if cc65 is not on your path, and point `RAD_TOOLS` at the rad-tools folder if it is not beside the ports. Clone the C64 source into `upstream/`.
 
