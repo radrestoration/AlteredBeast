@@ -47,6 +47,7 @@ run-beast: beast
 test: sim beam boot-test glue title-test explosion
 title-test: game
 	python3 -I tools/attract_test.py
+	@mkdir -p build/shots
 	PRESS=3000 python3 -I tools/attract_test.py build/shots 1
 explosion:
 	python3 -I tools/explosion_check.py 40

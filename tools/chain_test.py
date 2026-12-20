@@ -6,7 +6,8 @@ run to LVLEND = 1, the next level's loader starts the game at `newlevel` with sc
 level 5 the game asks for the RESTART loader.   usage: chain_test.py [first level [last level]]   (after make disc)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bbc_sim as B, dfs, util, pickle, chain
+import bbc_sim as B, dfs, util, pickle, chain, level
+RGB = level.RGB
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 fs = dfs.read_image(f'{R}/build/AB-GAME.dsd')
 first, last = (int(sys.argv[1]) if len(sys.argv) > 1 else 1), (int(sys.argv[2]) if len(sys.argv) > 2 else 5)
@@ -66,9 +67,20 @@ while not state['done'] and state['ok']:
             for msg in carry.check(): fail(msg)
             print(f'  carried over: ' + ', '.join(f'{k}={a:02x}' for k, a, b in state['carry']) + f'; LEVEL = {var("LEVEL")}')
             if var('LEVEL') != cur['n']: fail(f'LEVEL = {var("LEVEL")}')
-        if pic[state['stage']] > PICTURE_BUDGET[state['stage']]: fail(f'level {cur["n"]} stage {state["stage"]}: no end after {pic[state["stage"]]} pictures (ENDPH {var("ENDPH")}, ENDSCROLL {var("ENDSCROLL")}, ROUND {var("ROUND")}, COUNTER {var("COUNTER")})'); break
+        if pic[state['stage']] > PICTURE_BUDGET[state['stage']]: fail(f'level {cur["n"]} stage {state["stage"]}: no end after {pic[state["stage"]]} pictures (ENDPH {var("ENDPH")}, ENDSCROLL {var("ENDSCROLL")}, ROUND {var("ROUND")}, COUNTER {var("COUNTER")}, STRIP {var("STRIP")}, man x {var("_X")} y {var("_Y")} action {var("ACTION")} lives {var("LIVES")}, enemies {[var("ENEMY", i) for i in range(2, 5)]}, DONTSCROLL {var("DONTSCROLL")})'); break
+        if os.environ.get('SHOTS'):                                                # screenshots for the README: 160 x 200 logical colours, MODE 2 pixels are twice as wide as tall
+            want = {(1, 'A', 500): 'play1', (3, 'A', 700): 'play2', (5, 'A', 400): 'play3', (2, 'B', 170): 'boss'}.get((cur['n'], state['stage'], pic[state['stage']]))
+            if want:
+                import numpy as np
+                img = RGB[np.minimum(M.screen(), 8)].repeat(2, 0).repeat(4, 1); util.write_png(f"{os.environ['SHOTS']}/{want}.png", img); print('  shot', want)
+        if os.environ.get('TRACE') and pic[state['stage']] % 150 == 0: print('   ', cur['n'], state['stage'], pic[state['stage']], 'ROUND', var('ROUND'), 'COUNTER', var('COUNTER'), 'STRIP', var('STRIP'), 'x', var('_X'), 'act', var('ACTION'), 'enemy', [var('ENEMY', i) for i in range(2, 5)], 'SCRXOFF', var('SCRXOFF'), 'SPEED', var('SPEED'), 'X', [var('_X', i) for i in range(5)], 'Y', [var('_Y', i) for i in range(5)], 'ACT', [var('ACTION', i) for i in range(5)], 'DIR', [var('DIR', i) for i in range(5)], 'keys', sorted(M.keys))
         if pic[state['stage']] % 8 == 0:
             m[sv['LIVES']] = max(m[sv['LIVES']], 3); m[sv['HITS']] = 0              # cannot be killed
+        if state['stage'] == 'A':                                   # walks right; from level 4 on the enemies stand in the way, so it punches while one is about
+            M.keys = {'RIGHT'} | ({'FIRE'} if cur['n'] >= 4 and pic['A'] % 8 < 4 and any(var('ENEMY', i) for i in (2, 3, 4)) else set())
+        if (var('COUNTER'), var('ROUND')) != state.get('cr'): state['cr'] = (var('COUNTER'), var('ROUND')); state['moved'] = pic['A']
+        if state['stage'] == 'A' and pic['A'] - state['moved'] > 300 and pic['A'] % 20 == 0:             # still pinned by an enemy (knocked back as fast as it walks): remove it
+            for i in (2, 3, 4): m[sv['ENEMY'] + i] = 0
         if state['stage'] == 'A' and not var('ENDSCROLL') and var('ENDPH') == 0:
             w = m[sv['SIZE1TABLE'] + var('LEVEL') - 1]
             if 2 <= var('COUNTER') < w - 3 and var('STRIP') == 0 and pic['A'] % 4 == 0: m[sv['COUNTER']] = w - 3          # the next rounds and the end come quickly
