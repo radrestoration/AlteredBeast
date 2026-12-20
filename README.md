@@ -8,9 +8,9 @@ This playable, but the graphics need work - they are somewhat naive 8 colour con
 graphics, but is released for purposes of feedback. 
 
 <p align="center">
-  <img src="screenshots/boss.png" alt="Boss" width="33%">
-  <img src="screenshots/play1.png" alt="Level 1" width="33%">
-  <img src="screenshots/play3.png" alt="Level 5" width="33%">
+  <img src="screenshots/boss.png" alt="Boss" width="30%">
+  <img src="screenshots/play1.png" alt="Level 1" width="30%">
+  <img src="screenshots/play3.png" alt="Level 5" width="30%">
 </p>
 
 ## Copyright and Ownership
