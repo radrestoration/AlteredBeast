@@ -18,14 +18,48 @@ names:                              ; 8 bytes each, on drive 0 (a double-sided d
     .byte ":0.F5", 13, 0, 0
     .byte ":0.ATT6", 13
 blk:    .res 13                     ; the OSGBPB block: handle, address (4), count (4), pointer (4)
+ltop:   .res 1                      ; (load_file / load_top)
 
-att_unpack:                         ; the compressed file at $5800 (shadow) -> bank A, from page X
+put_buf:                            ; (load_file) blkp bytes from IOBUF to (sp), sp advanced: into shadow RAM, or into sideways bank ldbank (this runs from LOW: the title's code is in bank 6)
+    lda #<IOBUF
+    sta mapp
+    lda #>IOBUF
+    sta mapp+1
+    sei
+    lda ldbank
+    beq @sh
+    sta ROMSEL_SH
+    sta ROMSEL
+    bne @c
+@sh:RING_ON
+@c: ldy #0
+    lda (mapp),y
+    sta (sp),y
+    inc mapp
+    bne :+
+    inc mapp+1
+:   inc sp
+    bne :+
+    inc sp+1
+:   lda blkp
+    bne :+
+    dec blkp+1
+:   dec blkp
+    lda blkp
+    ora blkp+1
+    bne @c
+    RING_OFF
+    PAGE_BANK #TITLEBANK
+    cli
+    rts
+
+att_unpack:                         ; the compressed file at lsrc (shadow, or in bank A itself) -> bank A, from page X
     stx LZDST+1
     ldx #0
     stx LZDST
-    ldx #>$5800
+    ldx lsrc+1
     stx LZSRC+1
-    ldx #0
+    ldx lsrc
     stx LZSRC
     sei
     sta ROMSEL_SH

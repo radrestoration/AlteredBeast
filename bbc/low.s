@@ -172,6 +172,9 @@ gbuf:   .res 16                    ; a grave glyph (plot_column takes its right 
 pdir:   .res 1
 newlv:  .res 1                     ; 1 = entered by newlevel (a level after the first)
 lost:   .res 1                     ; the title screen says GAME OVER
+lpic:   .res 1                     ; 1 = the boot loader's picture is showing (MODE 133): the title leaves it there until the intro
+ldbank: .res 1                     ; (title: load_file) 0 = into shadow RAM, else that sideways bank
+lsrc:   .res 2                     ; (title) where att_unpack takes the compressed file from
 deadt:  .res 1                     ; pictures drawn since the last life was lost
 dsl:    .res 1                     ; row step of dst in plot_column: 640 (ring) or 8 (tbuf)
 dsh:    .res 1
@@ -267,6 +270,8 @@ start:
     sta lost
     lda #0
     sta LOSTFLAG
+    lda #1                         ; the loader's picture is on the screen: the title keeps it up while it loads the intro
+    sta lpic
 restart:                           ; (also where a lost game comes back to, with lost = 1)
     ldx #$FF
     txs
@@ -423,6 +428,8 @@ main:
     bne @leave
     lda #1
     sta lost
+    lda #0                         ; (the game's screen: the title starts its own)
+    sta lpic
     jmp restart
 .endif
 @leave:

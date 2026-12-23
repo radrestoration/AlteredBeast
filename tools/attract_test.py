@@ -107,8 +107,11 @@ def osgbpb(c):
     m[addr:addr + n] = d[h[1]:h[1] + n]; h[1] += n
     left = cnt - n; m[p + 5] = left & 255; m[p + 6] = left >> 8; m[p + 1], m[p + 2] = (addr + n) & 255, (addr + n) >> 8
     c.c = int(left > 0)
+def osargs(c):                                       # A = 2: the open file's length -> 4 bytes at zero page X
+    assert c.a == 2 and not shadow[0], 'OSARGS: only the length, with shadow RAM out'
+    n = len(files[handles[c.y][0]]); c.m[c.x:c.x + 4] = n.to_bytes(4, 'little')
 mode = []
-c.traps.update({0xFFCE: osfind, 0xFFD1: osgbpb, 0xFFEE: lambda c: mode.append(c.a)})
+c.traps.update({0xFFCE: osfind, 0xFFD1: osgbpb, 0xFFDA: osargs, 0xFFEE: lambda c: mode.append(c.a)})
 
 # ---- reference for the tune: the original player through the converter, as title_test does
 import sidsn

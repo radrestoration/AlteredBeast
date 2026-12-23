@@ -158,6 +158,10 @@ def build():
     assert 0x8000 + len(b) <= BUFFER, f'module B runs into its picture buffer: {len(b)} bytes'
     z = {'ATT4': lz4pack.compress(a[:0x2000]), 'ATT6': lz4pack.compress(a[0x2000:]), 'ATT5': lz4pack.compress(b)}     # module A in two halves: a file must fit the 10 KB screen it is staged in
     assert all(len(v) <= 0x2800 for v in z.values()), {k: len(v) for k, v in z.items()}
+    for k, dst in (('ATT6', 0xA000), ('ATT5', 0x8000)):                   # the title stages these at the end of their own bank and unpacks them forwards (bbc/title.s load_top)
+        src = 0xC000 - len(z[k]); worst = lz4pack.decompress(z[k])[1]
+        assert dst + worst <= src + 2, f'{k}: unpacked in place it would overwrite its own unread input ({worst} bytes ahead, room {src + 2 - dst})'
+    assert 0xA000 + len(z['ATT4']) <= 0xC000, 'ATT4 is staged at $A000 in bank 4'
     return z, (a, b)
 
 

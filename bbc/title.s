@@ -7,6 +7,7 @@
 .segment "TITLE"
 OSFIND  = $FFCE
 OSGBPB  = $FFD1
+OSARGS  = $FFDA
 TUNE_INIT = $480C
 IOBUF   = $2C00
 SHADOW  = $5800
@@ -23,7 +24,9 @@ title:
     cmp #1
     bne :+
     jsr gosave
-:   ldx #0
+:   lda lpic                        ; the boot loader's picture is up (MODE 133 already): it stays until the eyes clear the screen, so nothing below may write
+    bne @keep                       ; the shown screen ($5800-$7FFF shadow): the intro's modules are put together in their own banks
+    ldx #0
 :   lda mode_text,x
     jsr OSWRCH
     inx
@@ -39,27 +42,35 @@ title:
     sta $FE21
     dex
     bpl :-
-    lda #F_TUNE
+@keep:
+    lda #0
+    sta lpic
+    sta ldbank
+    lda #F_TUNE                     ; shadow $3000 (not shown in MODE 5)
     ldx #$30
     jsr load_file
+    lda #4                          ; ATT4 (module A's first 8 KB) at $A000 in bank 4, unpacked to $8000
+    sta ldbank
     lda #F_ATT4
-    ldx #>SHADOW
+    ldx #$A0
     jsr load_file
     lda #4
     ldx #$80
     jsr att_unpack
-    lda #F_ATT6
-    ldx #>SHADOW
-    jsr load_file
+    lda #F_ATT6                     ; ATT6 (the rest) at the end of bank 4, unpacked forwards to $A000 (attract_data.py checks the output never reaches unread input)
+    jsr load_top
     lda #4
     ldx #$A0
     jsr att_unpack
+    lda #5                          ; ATT5 (module B) at the end of bank 5, unpacked forwards to $8000 (the same check)
+    sta ldbank
     lda #F_ATT5
-    ldx #>SHADOW
-    jsr load_file
+    jsr load_top
     lda #5
     ldx #$80
     jsr att_unpack
+    lda #0                          ; (the game's files below go through the screen again, as before: the intro has had it by then)
+    sta ldbank
     jsr att_run
     lda #F_TAB                      ; the game's banks again: background tables (the same in both), then the frames
     ldx #>SHADOW
@@ -83,11 +94,21 @@ title:
     ldx #$90
     jmp att_unpack
 
-; file number A (offset into the name table) -> shadow RAM from page X; a missing file is skipped
+; file number A (offset into the name table) -> shadow RAM from page X, or sideways bank ldbank; a missing file is skipped.  load_top: so that it ends at $C000 in bank
+; ldbank (its length from OSARGS); lsrc = where it starts.  (load_file sets lsrc too.)
+load_top:
+    ldx #$C0
+    ldy #1
+    bne lf_go
 load_file:
+    ldy #0
+lf_go:
+    sty ltop
     stx sp+1
+    stx lsrc+1
     ldx #0
     stx sp
+    stx lsrc
     clc
     adc #<names
     tax
@@ -101,6 +122,20 @@ load_file:
     rts
 @open:
     sty blk
+    lda ltop
+    beq @more
+    lda #2                          ; OSARGS 2: the file's length -> $74..$77; sp = lsrc = $C000 - length
+    ldx #$74
+    jsr OSARGS
+    lda #0
+    sec
+    sbc $74
+    sta sp
+    sta lsrc
+    lda #$C0
+    sbc $75
+    sta sp+1
+    sta lsrc+1
 @more:
     lda #<IOBUF
     sta blk+1
@@ -132,30 +167,7 @@ load_file:
     bne @copy
     jmp @empty
 @copy:
-    lda #<IOBUF
-    sta mapp
-    lda #>IOBUF
-    sta mapp+1
-    sei
-    RING_ON
-@c: ldy #0
-    lda (mapp),y
-    sta (sp),y
-    inc mapp
-    bne :+
-    inc mapp+1
-:   inc sp
-    bne :+
-    inc sp+1
-:   lda blkp
-    bne :+
-    dec blkp+1
-:   dec blkp
-    lda blkp
-    ora blkp+1
-    bne @c
-    RING_OFF
-    cli
+    jsr put_buf
 @empty:
     plp
     bcs @end
