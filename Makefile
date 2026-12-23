@@ -4,18 +4,27 @@ tilde = $(patsubst ~%,$(HOME)%,$(1))
 RAD_TOOLS ?= $(firstword $(wildcard ../tools/rad-tools ../../tools/rad-tools ../../../tools/rad-tools ../rad-tools))
 override RAD_TOOLS := $(call tilde,$(RAD_TOOLS))
 # playfield colours: ab (per-level tables with checkers), fixed (the first release's mapping) or cleo (mostly checkers); see tools/level.py.
-# After changing it, rebuild with make -B (the build directories do not record which palette they hold).
+# A change of palette rebuilds the discs (build/palette-<name>.stamp records the last one).
 PALETTE ?= ab
 export AB_PALETTE := $(PALETTE)
-.PHONY: disc disc-test layout level run-level beast run-beast help game zip run test sim beam boot-test glue equiv profile clean music music-test run-music title-test explosion
+.DEFAULT_GOAL := game
+# what the discs are built from: this port's sources and the rad-tools pieces they use (a disc is rebuilt only when one of these is newer)
+SRC := $(wildcard bbc/*.s bbc/*.inc bbc/*.cfg tools/*.py) \
+       $(wildcard $(RAD_TOOLS)/bbc/*.s $(RAD_TOOLS)/bbc/*.inc $(RAD_TOOLS)/bbc/*.py $(RAD_TOOLS)/common/*.py $(RAD_TOOLS)/pds2ca65/*.py \
+                  $(RAD_TOOLS)/c64-on-bbc/*.py $(RAD_TOOLS)/c64-on-bbc/hal/* $(RAD_TOOLS)/c64-on-bbc/sim/*.py)
+PAL_STAMP := build/palette-$(PALETTE).stamp
+$(PAL_STAMP):
+	@mkdir -p build && rm -f build/palette-*.stamp && touch $@
+.PHONY: disc disc-test layout level run-level beast run-beast help game zip run run-disc test sim beam boot-test glue equiv profile clean music music-test run-music title-test explosion
 help:
-	@echo "make game       build/AB-GAME.ssd, the game disc for a BBC Master"
+	@echo "make game       build/AB-GAME.ssd, the game disc for a BBC Master (the default target)"
 	@echo "make zip        $(ZIP): the double-sided disc (and README.md when there is one)"
 	@printf '%b\n' "$(RELEASE_HELP)"
 	@echo "make disc        build/AB-GAME.dsd: the whole game (5 levels, two sides; ~15 min, levels build in parallel)"
 	@echo "make disc-test   run every level's loaders headless against the .dsd, compare all memory with the build"
 	@echo "make layout     rewrite build/layout.json (same variable addresses in every level); rerun if the level code changes"
-	@echo "make run        build it and start it in b-em (./run-bbc.sh)"
+	@echo "make run        start build/AB-GAME.ssd in b-em (./run-bbc.sh), building it first only if a source is newer"
+	@echo "make run-disc   the same with build/AB-GAME.dsd, the whole game"
 	@echo "make run-beast  test disc build/AB-BEAST.ssd: start as the altered beast"
 	@echo "make test       the checks to run after a change: sim, beam, boot-test"
 	@echo "make sim        run the built game headless (Master model) and compare every picture with an independent one (several minutes)"
@@ -30,17 +39,21 @@ help:
 	@echo "make title-test the title / intro: loads its files, runs every scene, starts on a new press, gives the banks back (PNGs of the scenes in build/shots)"
 	@echo "make explosion  every step of an exploding grave reaches the screen"
 	@echo "make clean      remove build/"
-	@echo "PALETTE=ab|fixed|cleo  playfield colours for any target (default ab; rebuild with -B after a change)"
-game:
+	@echo "PALETTE=ab|fixed|cleo  playfield colours for any target (default ab; a change rebuilds the discs)"
+game: build/AB-GAME.ssd
+build/AB-GAME.ssd: $(SRC) $(PAL_STAMP)
 	python3 -I tools/make_game_disc.py
-disc:
+disc: build/AB-GAME.dsd
+build/AB-GAME.dsd: $(SRC) $(PAL_STAMP)
 	python3 -I tools/make_disc.py
 disc-test:
 	python3 -I tools/disc_test.py
 layout:
 	python3 -I tools/layout.py
-run: game
+run: build/AB-GAME.ssd
 	./run-bbc.sh
+run-disc: build/AB-GAME.dsd
+	./run-bbc.sh build/AB-GAME.dsd
 level:
 	LEVEL=$(N) python3 -I tools/make_game_disc.py build/AB-L$(N).ssd
 run-level: level

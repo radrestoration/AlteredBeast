@@ -45,10 +45,11 @@ The game logic is the original's, translated to 6502 assembler for the BBC; the 
 
 ## Running the BBC version
 
-With b-em (Master 128, double-sided 80-track disc): `make run`. On a real Master 128: write `AlteredBeast-BBC.dsd` to a disc and SHIFT+BREAK. Press RETURN at the title.
+With b-em (Master 128, double-sided 80-track disc): `make run-disc` (`make run` starts the level 1 disc, `build/AB-GAME.ssd`). On a real Master 128: write `AlteredBeast-BBC.dsd` to a disc and SHIFT+BREAK. Press RETURN at the title.
 
 You need cc65 (`ca65`, `ld65`), Python 3 (with numpy) and rad-tools (the shared loader and disc image writer). Copy `tools.cfg.tmpl` to `tools.cfg` if cc65 is not on your path, and point `RAD_TOOLS` at the rad-tools folder if it is not beside the ports. Clone the C64 source into `upstream/`.
 
+    make            the level 1 game disc: build/AB-GAME.ssd (the default target, also `make game`)
     make disc       the whole game: build/AB-GAME.dsd (about 15 minutes: the five levels build in parallel)
     make zip        the release zip
     make test       the headless checks (see `make help`)
