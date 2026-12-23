@@ -3,6 +3,10 @@
 tilde = $(patsubst ~%,$(HOME)%,$(1))
 RAD_TOOLS ?= $(firstword $(wildcard ../tools/rad-tools ../../tools/rad-tools ../../../tools/rad-tools ../rad-tools))
 override RAD_TOOLS := $(call tilde,$(RAD_TOOLS))
+# playfield colours: ab (per-level tables with checkers), fixed (the first release's mapping) or cleo (mostly checkers); see tools/level.py.
+# After changing it, rebuild with make -B (the build directories do not record which palette they hold).
+PALETTE ?= ab
+export AB_PALETTE := $(PALETTE)
 .PHONY: disc disc-test layout level run-level beast run-beast help game zip run test sim beam boot-test glue equiv profile clean music music-test run-music title-test explosion
 help:
 	@echo "make game       build/AB-GAME.ssd, the game disc for a BBC Master"
@@ -26,6 +30,7 @@ help:
 	@echo "make title-test the title / intro: loads its files, runs every scene, starts on a new press, gives the banks back (PNGs of the scenes in build/shots)"
 	@echo "make explosion  every step of an exploding grave reaches the screen"
 	@echo "make clean      remove build/"
+	@echo "PALETTE=ab|fixed|cleo  playfield colours for any target (default ab; rebuild with -B after a change)"
 game:
 	python3 -I tools/make_game_disc.py
 disc:

@@ -14,15 +14,15 @@ import logic_sim, level, ab_frames
 from util import symbols
 R = logic_sim.R; O = os.environ.get('AB_OUT') or f'{R}/build/bbc'
 C2B = level.C2B; pack = level.pack
-def sprite_colour(c64):
-    """C64 sprite colour -> logical colour; black must be the opaque logical 8 (0 means transparent in the data)"""
-    c = C2B[int(c64) & 15]; return 8 if c == 0 else c
-def enemy_logical(m, S, frame):
+def sprite_colour(c64, lvl=None):
+    """C64 sprite colour -> logical colour (level.SPRITE, chosen by PALETTE); black must be the opaque logical 8 (0 means transparent in the data)"""
+    c = level.sprite_logical(lvl or level.current_level(), c64); return 8 if c == 0 else c
+def enemy_logical(m, S, frame, lvl=None):
     """an enemy frame in logical colours.  The C64's light grey (shared by all sprites) is white here, so on a white sprite (the wolf) it would merge with the body and
-    leave a shapeless blob: there it is drawn red."""
-    colour = sprite_colour(m[S['ESPRITECOLOUR'] + frame])
-    return ab_frames.to_logical(ab_frames.enemy_image(m, S, frame), colour, grey=1 if colour == 7 else 7)
-MAN_COLOUR = 3                                   # yellow (palette decision pending)
+    leave a shapeless blob: there it is drawn red (PALETTE=fixed) or cyan (the others)."""
+    colour = sprite_colour(m[S['ESPRITECOLOUR'] + frame], lvl)
+    return ab_frames.to_logical(ab_frames.enemy_image(m, S, frame), colour, grey=(1 if level.PALETTE == 'fixed' else 6) if colour == 7 else 7)
+MAN_COLOUR = level.man_colour(level.current_level())          # the man (level.MAN, chosen by PALETTE; the C64's is light red)
 BANK_FIRST = 4; BANKS = 4; FRAME_BASE = 0x9100; BANK_ENDS = [0xC000, 0xC000, 0xB400, 0x9100]      # bank 7 has no frames: tile tables, screen buffers, level data and the panel image
 TABLEN = 0x1000                    # CH, the part every bank has
 def level_files(lvl):
@@ -96,9 +96,9 @@ def build(scan=40000, lvl=1, stage='A'):
             b.extend([0] * 8)
         frames[key] = ((c0, nc, r0, nr), bytes(b))
     for fr in sorted({f for f, d in men}):       # right-facing only: left-facing is drawn mirrored at run time (MIRT)
-        emit(('m', fr, 0), ab_frames.to_logical(ab_frames.man_image(m, S, fr), MAN_COLOUR))
+        emit(('m', fr, 0), ab_frames.to_logical(ab_frames.man_image(m, S, fr), level.man_colour(lvl)))
     for fr in en:
-        emit(('e', fr), enemy_logical(mB if fr in seq_only else m, S, fr))
+        emit(('e', fr), enemy_logical(mB if fr in seq_only else m, S, fr, lvl))
     if os.environ.get('FRAME_REPORT'):
         sz = lambda keys: sum(len(frames[k][1]) for k in keys if k in frames)
         print('frame bytes: men', sz([k for k in frames if k[0] == 'm']), 'enemies in normal play', sz([('e', f) for f in en_normal]), 'boss', sz([('e', f) for f in boss - set(en_normal)]),
