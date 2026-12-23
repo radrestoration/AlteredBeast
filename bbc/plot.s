@@ -146,7 +146,7 @@ plot_column:
     sta gbuf,y
     dey
     bpl :-
-    lda #<gbuf
+    lda #<gbuf                     ; (bit 3 of gbuf's address is clear: checked at the end of low.s)
     ora hb
     sta bgp
     lda #>gbuf
@@ -191,19 +191,6 @@ plot_column:
 @end:
     rts
 
-mirror_cell:                       ; 8 data bytes at (sp) -> mbuf with the two pixels of each byte swapped; sp = mbuf
-    ldy #7
-:   lda (sp),y
-    tax
-    lda MIRT,x
-    sta mbuf,y
-    dey
-    bpl :-
-    lda #<mbuf
-    sta sp
-    lda #>mbuf
-    sta sp+1
-    rts
 ; the actors on row cr of this column (csn = list length).  Carry set = the cell was written (background + actors), clear = no actor on this row.
 cell_actors:
     lda #0
@@ -257,8 +244,10 @@ cell_actors:
     sta cs_ph,x
     lda cs_mir,x
     beq :+
-    jsr mirror_cell                ; mirrored: through MIRT into mbuf
+    jsr compose_mir                ; mirrored: the pixel pairs swapped through MIRT on the way
+    jmp :++
 :   jsr compose_cell
+:
     lda #2
     sta comp
 @skip:
@@ -309,6 +298,44 @@ compose_cell:
     sta (dst),y
     iny
     .endrepeat
+    rts
+
+; compose_cell for a mirrored actor (the man facing left): each data byte goes through MIRT (pixel pair swap) first.  A transparent byte (0) leaves what is under it.
+compose_mir:
+    ldy #0
+    lda comp
+    cmp #2
+    beq @over
+@l: lda (sp),y
+    beq @t
+    tax
+    lda MIRT,x
+    sta mt
+    tax
+    lda INVTAB,x
+    and (bgp),y
+    ora mt
+@s: sta (dst),y
+    iny
+    cpy #8
+    bne @l
+    rts
+@t: lda (bgp),y
+    jmp @s
+@over:
+    lda (sp),y
+    beq @n
+    tax
+    lda MIRT,x
+    sta mt
+    tax
+    lda INVTAB,x
+    and (dst),y
+    ora mt
+    sta (dst),y
+@n: iny
+    cpy #8
+    bne @over
     rts
 
 scr_lo: .repeat WIN_ROWS, i

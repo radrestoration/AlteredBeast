@@ -84,6 +84,7 @@ t1:     .res 1
 t2:     .res 1
 t3:     .res 1
 t4:     .res 1
+mt:     .res 1                     ; (compose_mir) the mirrored data byte
 
 ; ---- renderer variables ($0600+; the logic's own variables are at $0400-$04FF) ----------------------------
 .segment "BSS"
@@ -141,7 +142,6 @@ stride: .res 1
 strideh:.res 1                     ; data column step, 16-bit signed (negative when the frame is drawn mirrored)
 mir:    .res 1                     ; 1 = the frame is drawn mirrored (data columns reversed, pixel pairs swapped by MIRT)
 ncf:    .res 1                     ; columns of the whole frame
-mbuf:   .res 8                     ; one mirrored 8-line cell
 dbank:  .res 1
 soff:   .res 2
 rx:     .res 1
@@ -163,7 +163,8 @@ ovon:   .res 1                     ; the column being drawn can hold graves
 gr:     .res 1                     ; graves_draw: row, screen column
 gn:     .res 1
 gx:     .res 2                     ; and its ring byte column
-gbuf:   .res 16                    ; a grave glyph
+        .res 8                     ; (spare: keeps bit 3 of gbuf's address clear, see the .assert at the end)
+gbuf:   .res 16                    ; a grave glyph (plot_column takes its right half with ORA #8)
 pdir:   .res 1
 newlv:  .res 1                     ; 1 = entered by newlevel (a level after the first)
 lost:   .res 1                     ; the title screen says GAME OVER
@@ -550,3 +551,4 @@ ptab: .word ALTERED, BALLS, HITS, LIVES, SCORELO, SCOREMI, SCOREHI
 
 ; ---- tables --------------------------------------------------------------------------------------------
 .include "frames.inc"
+.assert (gbuf & 8) = 0 && >gbuf = >(gbuf + 15), lderror, "gbuf: plot_column ORs the half offset 8 into its low byte (bit 3 must be clear, no page crossing)"

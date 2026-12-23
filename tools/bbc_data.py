@@ -157,7 +157,7 @@ def panel_data(out=None):
     with open(f'{out or O}/panel.inc', 'w') as f:
         f.write('PCHARS:\n')
         for c in used: f.write('    .byte ' + ','.join(str(b) for b in chr_[c*8:c*8+8]) + f'   ; char ${c:02X}\n')
-        f.write('PDENSE:\n    .byte ' + ','.join(str(dense.get(c, 0)) for c in range(256)) + '\n.segment "TAB7"\nPALTAB:\n')
+        f.write('.segment "TAB7"                  ; (panel_cell runs with bank 7 paged: it draws into the panel image there)\nPDENSE:\n    .byte ' + ','.join(str(dense.get(c, 0)) for c in range(256)) + '\nPALTAB:\n')
         for col in range(8):                                       # panel colours: bg black, multicolour 1 = C64 11, multicolour 2 = C64 12 (X1 TIMERB)
             pal = [0, C2B[11], C2B[12], C2B[col]]
             f.write('    .byte ' + ','.join(str(pack(pal[v >> 2], pal[v & 3])) for v in range(16)) + f'   ; char colour {col}\n')
