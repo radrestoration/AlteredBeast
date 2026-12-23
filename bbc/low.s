@@ -85,6 +85,7 @@ t2:     .res 1
 t3:     .res 1
 t4:     .res 1
 mt:     .res 1                     ; (compose_mir) the mirrored data byte
+rend:   .res 1                     ; (plot_column) the row after the last one to draw
 
 ; ---- renderer variables ($0600+; the logic's own variables are at $0400-$04FF) ----------------------------
 .segment "BSS"

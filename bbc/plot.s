@@ -58,6 +58,7 @@ plot_column:
     sta dst+1
     WRAP_HI dst                    ; (at most 19 * 640 bytes on: one wrap at most)
 @go:
+.if GLYPHS                          ; (levels whose code never puts characters on the screen have no glyphs: no grave check)
     lda #0                         ; can this column hold graves?  map character column = tile column * 4 + half; screen column = that - scb
     sta ovon
     lda tx
@@ -86,8 +87,12 @@ plot_column:
     adc #>(SCRM - SCRS)
     sta ovm+1
 @nov:
+.endif
     lda row0
     sta cr
+    clc
+    adc rown
+    sta rend                       ; the row after the last
     lda kk                         ; per column: the BLKT page of this tile column pair, the half-char offset, the column's tile numbers
     lsr a
     clc
@@ -127,6 +132,7 @@ plot_column:
     lsr a
     ora #>CH                       ; CH is page aligned and below 4 KB long
     sta bgp+1
+.if GLYPHS
     lda ovon                       ; a grave (or a piece of one) here instead of the map's character?
     beq @nog
     ldy #0
@@ -160,6 +166,7 @@ plot_column:
     bcc @nog
     inc ovp+1
     inc ovm+1
+.endif
 @nog:
     ldx csn                        ; actors in this cell?
     beq @plain
@@ -183,9 +190,7 @@ plot_column:
     ADD640
     inc cr
     lda cr
-    sec
-    sbc row0
-    cmp rown
+    cmp rend
     beq @end
     jmp @row
 @end:
@@ -197,6 +202,15 @@ cell_actors:
     sta ncell
     ldx csn
     dex
+    bne @k                         ; one actor in this column: is it on this row?
+    lda cr
+    cmp cs_ra
+    bcc @none
+    lda cs_rb
+    cmp cr
+    bcc @none
+    inc ncell                      ; (ncell = 1: straight to the screen)
+    bne @go                        ; (always)
 @k: lda cr
     cmp cs_ra,x
     bcc :+
@@ -208,6 +222,7 @@ cell_actors:
     bpl @k
     lda ncell
     bne :+
+@none:
     clc
     rts
 :   cmp #2

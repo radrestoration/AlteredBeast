@@ -142,7 +142,7 @@ def build(scan=40000, lvl=1, stage='A'):
         f.write('.segment "LOW"                   ; (read with a sprite bank paged)\nINVTAB:\n')
         for d in range(256): f.write('    .byte %d\n' % (0xFF ^ ((0xAA if (d & 0xAA) else 0) | (0x55 if (d & 0x55) else 0))))
     print(f'{len(used)} chars, {len(frames)} frames ({sum(len(v[1]) for v in frames.values())} bytes) in {BANKS} banks:', [len(b) for b in banks])
-    open(f'{out}/mapw.inc', 'w').write(f'MAPW = {w}\n')
+    open(f'{out}/mapw.inc', 'w').write(f'MAPW = {w}\nGLYPHS = {len(glyph_list(lvl))}                       ; characters the level code puts on the screen that have a glyph (0: no grave check)\n')
     panel_data(out)
     return dict(L=L, frames=frames, place=place, dense=dense)
 def panel_data(out=None):

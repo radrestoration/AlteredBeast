@@ -22,6 +22,9 @@ commit_done:
 ; the level code draws graves (and their flying pieces) into its character screen: redraw every cell that changed since it was drawn.  Rows 6..19 are the only ones
 ; they use, screen columns 0..38 (39 is the hidden edge).  Screen column n is the map's character column n + scb; its ring byte columns are 2 x that, minus the window's.
 graves_draw:
+.if GLYPHS = 0                     ; (this level's code never puts characters on the screen)
+    rts
+.endif
     lda GRDIRTY                    ; nothing written since the last look (hal_tick.s): nothing to find
     bne :+
     rts
