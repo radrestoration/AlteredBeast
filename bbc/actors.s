@@ -498,9 +498,7 @@ actors_draw:
     bcs @plot
     inc pair
 @plot:
-    GFX_ON #PANBANK
-    jsr plot_column
-    GFX_OFF
+    jsr col_crit
     lda col
     sec
     adc pair                       ; col += 1 + pair

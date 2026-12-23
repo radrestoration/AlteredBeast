@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the real BBC build (LOW.bin + MID.bin + sideways banks, as the disc loads them) headless on sim6502 with a model of the Master: sideways RAM banks (ROMSEL),
 shadow screen RAM (ACCCON.X), the CRTC start address, and the few OS calls it uses (OSWRCH, OSBYTE &81 INKEY, OSWORD 1 clock) stubbed.  The screen is decoded
-through the CRTC start address and the 20 KB wrap and compared with an independent picture of the same game state (background from the level data, actors from the
+as the CRTC split shows it (the playfield through the start address and the 16 KB wrap, the panel at $3000) and compared with an independent picture of the same game state (background from the level data, actors from the
 game's own variables drawn straight from the C64 sprite data with the same rules).
 usage: bbc_sim.py [seconds]
 Test knobs (environment): KEYS=RIGHT,DOWN... keys held; PUNCH=1 hold KEYS (default DOWN) and tap fire; POKEX=1 park player 1 at the screen edges, facing both ways;
@@ -28,14 +28,16 @@ class Master(bbcos.LightMaster):               # (rad-tools c64-on-bbc/sim/bbcos
             self.m[0xFE65] = 5; return True
         return False
     def screen(self):
-        """160 x 160 logical colours through the CRTC start address (the shadow array holds the screen while ACCCON.X = 0)"""
+        """160 x 200 logical colours as the CRTC split shows them (bbc/split.s): the playfield, 20 char rows from the start address set_crtc wrote, in the 16 KB ring
+        ($4000-$7FFF, wrapping); then the panel, 5 rows at $3000 (the shadow array holds the screen while ACCCON.X = 0)"""
         mem = self.shadow if self.x == 0 else None
         assert mem is not None
         S = ((self.crtc[12] << 8) | self.crtc[13]) << 3; img = np.zeros((200, 160), np.uint8)
         for r in range(25):
             for c in range(80):
                 for line in range(8):
-                    a = 0x3000 + ((S - 0x3000 + 640*r + 8*c + line) % 0x5000)
+                    o = 640*r + 8*c + line
+                    a = 0x4000 + ((S - 0x4000 + o) % 0x4000) if r < 20 else 0x3000 + o - 20*640
                     l, rr = level.unpack(mem[a - 0x3000]); y = r*8 + line; img[y, 2*c], img[y, 2*c+1] = l, rr
         return img
 PCHR = open(f'{R}/upstream/GAME/GRAPHICS/PANNEL.CHR', 'rb').read()

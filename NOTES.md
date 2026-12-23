@@ -30,9 +30,10 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 ## Memory
 - LOW $0E00-$2BFF: renderer and main loop (visible always). Buffers $2C00 PANCHB, $2D00 PANCOB, $2E00 SHCH, $2F00 SHCO (the loader at $2D00 is
   only used before the game starts).
-- MID $3000-$7FFF: translated logic (main RAM, visible while ACCCON.X = 0). Screen: 20 KB ring in shadow RAM at the same addresses (X = 1).
+- MID $3000-$7FFF: translated logic (main RAM, visible while ACCCON.X = 0). Screen in shadow RAM at the same addresses (X = 1): the panel at
+  $3000-$3C7F, the 16 KB scroll ring at $4000-$7FFF (2026-12-23, the CRTC split).
 - Banks 4-7 at $8000, identical tables then frames: CH $8000, BLKT $9000, MAP $9400 (56 x 5 = 280 bytes), MIRT $9600, frames $9700;
-  bank 7 also holds the panel image PB at $B000.
+  bank 7's $B000-$BC7F, once the panel image, is free since the CRTC split.
 - 2026-12-11: LOW has about 1.2 KB free (ends $2704, limit $2C00). MANTAB, ENTAB, PALTAB are at $BC80 in bank 7 (segment TAB7, 40 bytes
   left); the title screen code is at $BE00 in bank 6 (segment TITLE; restart pages it in; bank 6 frames must end below $BE00). build_bbc.py
   patches both into the bank images, so nothing may run bbc_data.build() after build_bbc.main(). MID has about 540 bytes free.
@@ -42,11 +43,16 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - Scroll: one byte column (2 px) per 4 scroll ticks, i.e. every 12 frames. The CRTC cannot step finer, so the C64's 1 hires px per 3 frames
   looks stepped; smoother would need a software pixel shift (too slow) or a faster game.
 - The row pitch is exactly the window width, so the new right column is, in the frame still displayed, the left column of the row below. It is built
-  in `tbuf`; after `wait_win` (beam below the panel) `step_commit` sets the start address, copies the column in, then moves the panel.
+  in `tbuf`; after `wait_win` (beam below the panel) `step_commit` sets the start address and copies the column in.
 - Beam position: user VIA timer 1, free running, latch 19966 (period = latch + 2 = 19968 us = 312 lines), started at a vsync, re-synced every 16
   steps. Needs interlace off (R8=0), else a field is 20000 us.
-- Panel: only cells 5..34 are non-blank; `copy_t` (8 unrolled streams, patched operands) moves 488 bytes x 5 rows. A step's work is about 17 ms.
-  Changed cells (`panel_sync`, every 4th picture) go to both the panel image and the ring.
+- CRTC split (bbc/split.s, 2026-12-23): the field is two CRTC frames. Part A, lines 0-159, is the playfield from the ring (R4=19, R6=20,
+  R7=127); part B, lines 160-311, is the panel from $3000 then blank, vsync at line 248 as before (R4=18, R6=5, R7=11). User VIA timer 2
+  (one shot) interrupts at about line 6 and line 164, each time timed from timer 1's count, so there is no drift; the deadlines are lines 40
+  and 200. The handler is at $0790 (copied from LOW by `split_on`), so it keeps running through a stage change. The panel no longer moves:
+  `panel_cell` draws straight to $3000 (`panel_sync`, every 4th picture), and the old per-step panel copy (`panel_blit`, about 5 ms a step)
+  is gone. Drawing holds off the OS's interrupts by masking the system VIA (`OS_HOLD` / `OS_RELEASE`) instead of `sei`, so the split's
+  interrupt is only ever delayed by the OS's own handler or a few short `sei` sections (69 cycles at most in the model).
 - Actors: `actors_boxes` notes every changed box, `actors_draw` rebuilds each affected cell completely (background + all actors covering it, back to
   front; two or more are put together in `cbuf`) and writes it once, so overlapping characters do not blink. x in 2 px steps.
 - Ground lock: the scroll moves actors 1 px per 2 ticks, the screen 2 px per 4; `SCRXOFF` (hal_tick) counts what the screen does not show yet and
@@ -180,7 +186,7 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - Level 1 works from the boss to the end of the level in the model (tools/stage_test.py): HAL_FRAME asks for the second stage when the scroll ends (STAGE / STAGEREQ at $0A00/$0A01),
   low.s `stage_change` saves zero page $60-$8F ($0A10) and runs BOOTB, a silent copy of the boot loader (rad-tools bbc/loader.s with `check=False`, no mode, no hello: no mode change, no text) that loads LOWB, T7B (the frame tables
   that live in bank 7), F4B-F6B (stage B's frames: all man frames + the end monster, explosion and end sequence) and MID, then jumps to `resume` (LOW): zero page back, panel rebuilt
-  (the loader sits on the panel buffers $2D00-$2F26), ENDON = 1, on into `main`.  Bank 7's buffers, the ring and the CRTC stay as they were.  About 5 s of loading on hardware.
+  (the loader sits on the panel buffers $2D00-$2F26), ENDON = 1, on into `main`.  Bank 7's buffers, the ring and the CRTC split stay as they were.  About 5 s of loading on hardware.
 - Build: build_bbc.stage_b() -> build/bbcB; bbc_data.build(stage='B'); disc files LOWB T7B F4B F5B F6B BOOTB.  MID is shared by the stages.
 - Found on the way: the original's DONTSCROLL is the opcode of `JSR JOYGET`; $2C switches the keyboard read off during the end sequence (hal_tick.s now does the same), or the sequence's own
   walk commands are overwritten by the keyboard.  The boot loader needs $2D00-$2F26: it overwrites PANCOB/SHCH/SHCO.

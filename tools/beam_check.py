@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tearing check for the scroll step.  Models the 6845 beam (312 lines x 128 cycles per frame, display lines 0-199, vsync at line 248, start address latched at the frame
+"""Tearing check for the scroll step.  Models the 6845 beam (312 lines x 128 cycles per frame, playfield lines 0-159, vsync at line 248, start address latched at the frame
 boundary), the OS vsync wait (OSBYTE 19) and the user VIA timer 1 that wait_win reads (started just after a vsync, period 19968 us), then checks that every ring write made
-by a scroll step (wait_win ... commit_done) lands after the old frame has scanned that byte and before the new frame scans it.  Margins are in microseconds.
+by a scroll step (the playfield: 20 rows of the 16 KB ring at $4000; the panel is not in the ring) (wait_win ... commit_done) lands after the old frame has scanned that byte and before the new frame scans it.  Margins are in microseconds.
 usage: beam_check.py [seconds]   (env RS0 = ring start offset, as for bbc_sim)"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +13,7 @@ def main():
     secs = float(sys.argv[1]) if len(sys.argv) > 1 else 6
     start = build_bbc.main()[0]; low = symbols(f'{O}/low.dbg')
     M = bbc_sim.Master(start, low); c = M.cpu; c.pc = start; M.keys = {'RIGHT'}
-    st = dict(B0=None, Tw=None, ep=False, writes=[], Tc=None, starts=[(0, 0x3000)], res=[])
+    st = dict(B0=None, Tw=None, ep=False, writes=[], Tc=None, starts=[(0, 0x4000)], res=[])
     def vsync_wait(cpu):                                   # OSBYTE 19: advance to the next vsync (+ latency)
         if cpu.a == 19:
             if st['B0'] is None: st['B0'] = cpu.cycles - VSYNC_LINE * LINE - DELTA
@@ -33,16 +33,16 @@ def main():
         elif a == 0xFE01 and M.sel == 13:
             S = ((M.crtc[12] << 8) | v) << 3; st['starts'].append((c.cycles, S))
             if st['ep']: st['Tc'] = c.cycles
-        elif st['ep'] and M.x == 1 and 0x3000 <= a < 0x8000: st['writes'].append((c.cycles, a))
+        elif st['ep'] and M.x == 1 and 0x4000 <= a < 0x8000: st['writes'].append((c.cycles, a))
     c.write_hooks.append(hook)
     def S_at(t):
-        s = 0x3000
+        s = 0x4000
         for tw, S in st['starts']:
             if tw < t: s = S
         return s
     def scan(a, S, B):
-        off = (a - S) % 0x5000
-        if off >= 16000: return None
+        off = (a - S) % 0x4000
+        if off >= 12800: return None
         row, r = divmod(off, 640); return B + (row * 8 + r % 8) * LINE + (r // 8)
     def check():
         B0 = st['B0']; Tc = st['Tc']; fnew = (Tc - B0) // F + 1
@@ -53,10 +53,10 @@ def main():
             so = scan(a, Sold, Bold); sn = scan(a, Snew, Bnew)
             if so is not None:
                 m = (t - so) / 2; mo = min(mo, m)
-                if m < 0: vo += 1; rows.add(((a - Sold) % 0x5000) // 640)
+                if m < 0: vo += 1; rows.add(((a - Sold) % 0x4000) // 640)
             if sn is not None:
                 m = (sn - t) / 2; mn = min(mn, m)
-                if m < 0: vn += 1; rows.add(((a - Snew) % 0x5000) // 640)
+                if m < 0: vn += 1; rows.add(((a - Snew) % 0x4000) // 640)
         st['res'].append((len(st['writes']), vo, vn, round(mo), round(mn), sorted(rows)))
     limit = int(secs * 2_000_000)
     while c.cycles < limit:

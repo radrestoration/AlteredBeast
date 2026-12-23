@@ -135,10 +135,10 @@ grave_cell:                        ; redraw cell (screen column gn, row gr): its
     rts
 
 ; ================================================================================================ the scroll ring
-ring_clear:                        ; all 20 KB of the screen to black
-    sei
+ring_clear:                        ; all 20 KB of the screen (the panel and the ring) to black
+    OS_HOLD
     RING_ON
-    lda #>RING
+    lda #>SCREEN
     sta @p+2
     lda #0
     tax
@@ -150,7 +150,7 @@ ring_clear:                        ; all 20 KB of the screen to black
     cpy #>RINGEND
     bne @p
     RING_OFF
-    cli
+    OS_RELEASE
     rts
 
 ring_init:
@@ -289,7 +289,7 @@ wait_win:
     rts
 
 flush_col:
-    sei
+    OS_HOLD
     RING_ON
     lda pdst
     sta dst
@@ -311,10 +311,10 @@ flush_col:
     dec t1
     bne @r
     RING_OFF
-    cli
+    OS_RELEASE
     rts
 
-; a ring step is pending: once the beam is below the panel (wait_win) the start address moves, the new column goes into the ring and the panel moves one column
+; a ring step is pending: once the beam is below the panel (wait_win) the start address moves and the new column goes into the ring
 step_commit:
     inc nsync                      ; every 16th step: line the timer up with a vsync again (insurance against any drift)
     lda nsync
@@ -326,12 +326,14 @@ step_commit:
     jsr flush_col
     lda #0
     sta pend
-    jmp panel_blit
-set_crtc:
+    rts
+set_crtc:                          ; the playfield's start address: written now (the beam is below the panel, or the split is not on yet), and kept for the split's handler
+    sei
     lda rs+1
     lsr a
     lsr a
     lsr a
+    sta sa_hi
     ldx #12
     stx CRTC_A
     sta CRTC_D
@@ -348,7 +350,9 @@ set_crtc:
     asl a
     asl a
     ora t1
+    sta sa_lo
     ldx #13
     stx CRTC_A
     sta CRTC_D
+    cli
     rts
