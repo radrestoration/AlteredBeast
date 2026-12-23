@@ -36,8 +36,9 @@ def main():
         z, zb, s = B[n]['z'], B[n]['zb'], sd(n)
         if n == 1:
             sa = D.script(z); sb = D.script_b(zb, z['MID'])
-            d.loader('!BOOT', sa, side=s, **D.loader_opts(B[1]['start']))
-            d.loader('RESTART', sa, side=s, **D.loader_opts(B[1]['start'], nocheck=True))
+            d.loader('!BOOT', D.loading_steps() + sa, side=s, **D.loader_opts(B[1]['start']))
+            d.loader('RESTART', D.loading_steps() + sa, side=s, **D.loader_opts(B[1]['start'], nocheck=True))
+            d.add('LPIC', D.loading_picture(), side=s)
             for k, v in list(z.items()) + list(zb.items()): d.add(k, v, side=s)
             d.loader('BOOTB', sb, side=s, **D.loader_opts(B[1]['resume'], silent=True))
             continue

@@ -8,7 +8,7 @@ import bbc_sim as B, dfs, disctest, util, pickle, bbc_data
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TL = bbc_data.TABLEN
 img = disctest.Image(sys.argv[1] if len(sys.argv) > 1 else f'{R}/build/AB-GAME.dsd'); fs = img.files
 print(disctest.check_catalogue(img, boot_option=2, sides=2, title='ALTERED'))        # DFS limits, catalogue order, boot option
-for (side, name), (load, ex, data) in fs.items(): assert (load, ex) == ((0x2D00, 0x2D00) if name in ('!BOOT', 'RESTART', 'BOOTB') or name[0] == 'L' and name[-1] in 'XY' and len(name) == 3 else (0, 0)), (name, hex(load), hex(ex))
+for (side, name), (load, ex, data) in fs.items(): assert (load, ex) == ((0x2C00, 0x2C00) if name in ('!BOOT', 'RESTART') else (0x2D00, 0x2D00) if name == 'BOOTB' or name[0] == 'L' and name[-1] in 'XY' and len(name) == 3 else (0, 0)), (name, hex(load), hex(ex))      # (make_game_disc.BOOT_ORG / LOADER)
 assert all((side == 0) == (n <= 2) for n in range(1, 6) for side in (0, 1) if (side, f'L{n}X') in fs or (side, f'L{n}A') in fs) and all((1, f'L{n}X') in fs for n in (3, 4, 5)), 'levels 1-2 on side 0, 3-5 on drive 2'
 def run_loader(M, data, entry, name):
     c = M.cpu; m = M.m; log = []
@@ -23,7 +23,8 @@ def run_loader(M, data, entry, name):
         if cpu.a == 0: cpu.x = 3
         else: orig(cpu)
     c.traps[0xFFF4] = osbyte
-    m[0x2D00:0x2D00 + len(data)] = data; c.pc = 0x2D00; c.sp = 0xFF; c.cycles = 0
+    org = 0x2C00 if name in ('level 1 A', 'restart') else 0x2D00          # (!BOOT, RESTART: make_game_disc.BOOT_ORG)
+    m[org:org + len(data)] = data; c.pc = org; c.sp = 0xFF; c.cycles = 0
     while c.pc != entry:
         c.step(); assert c.cycles < 400_000_000, f'{name}: loader runaway'
     M.banks[M.rom][:] = m[0x8000:0xC000]

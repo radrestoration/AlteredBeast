@@ -137,6 +137,8 @@ Level 1 is playable from `build/AB-GAME.ssd` (`make game`, `./run-bbc.sh`, b-em 
 - The original has no menu: an attract loop (upstream/INTRO X0-X5.DIS, read with tools/intro_data.py): the beast's eyes scroll over the Japanese logo, the two
   full pictures (ALTERED.PIC, STONE.PIC) roll down with SEGA's name marching past the first and Activision's under the second, then the copyright / credits
   page; fire starts the game.  The original's loading screen (LOADSC) is not in the source release.  We add a controls page and a GAME OVER page.
+- Loading screen (2026-12-23): !BOOT and RESTART select MODE 133, set the intro's palette (a `vdu` step of rad-tools' loader) and put the intro's ALTERED BEAST
+  picture (LPIC, `make_game_disc.loading_picture`) on the shadow screen before anything else loads; no text.  The title's own loading after it is still black.
 - All C64 multicolour: pictures are 160 x 160 in 4 colours = BBC MODE 5 pixel for pixel, the same byte layout as the C64 bitmap (tools/attract_data.py).
   Eyes: 80 x 18 chars in three character sets (rows 0-7, 8-15, 16-17), scrolled by the CRTC start address (one C64 char = one CRTC step = 1 byte), logo redrawn each step.
   Text pages are MODE 4 (the original's PANNEL.CHR font) under a MODE 5 logo: ULA mode and palette change at a timed line (user VIA T1).

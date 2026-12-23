@@ -23,6 +23,15 @@ def script(z):
     assert 0x3000 + worst <= a + 2, f'MID would overwrite its own unread input ({worst} bytes ahead, room {a + 2 - 0x3000})'
     st += [('load', 'MID', a), ('unpack', a, 0x3000, 0)]
     return st
+def loading_picture():
+    """the loading screen: the intro's ALTERED BEAST picture (tools/attract_data.py), centred on a shadow MODE 5 screen (rows 6-25 of 32), compressed"""
+    scr = bytearray(0x2800); pic = attract_data.picture('STONE.PIC'); scr[6 * 320:6 * 320 + len(pic)] = pic
+    return lz4pack.compress(bytes(scr))
+LOADING_PALETTE = bytes(b for l, p in enumerate((0, 4, 6, 7)) for b in (19, l, p, 0, 0, 0))     # black, blue, cyan, white (the intro's pic_pal)
+def loading_steps():
+    """before the game's own files: the palette, then the picture, unpacked in main RAM at $5800 and copied into the shadow screen (main RAM is the loader's staging
+    area from then on; the shadow screen is what MODE 133 shows)"""
+    return [('vdu', LOADING_PALETTE), ('load', 'LPIC', 0x3000), ('unpack', 0x3000, 0x5800, 0), ('shadow',)]
 def stage_b_blobs():
     """the second stage of the level (build_bbc.stage_b): LOWB, the frame tables of bank 7 (T7B), the frame regions of banks 4-6; the boot script for it"""
     OB = O + 'B'; rd = lambda n: open(f'{OB}/{n}', 'rb').read()
@@ -37,14 +46,16 @@ def script_b(z, zmid):
     assert 0x3000 + worst <= a + 2, 'MID would overwrite its own unread input'
     st += [('load', 'MID', a), ('unpack', a, 0x3000, 0)]
     return st
-# the loaders (rad-tools/bbc/loader.s at $2D00: LOW ends below $2C00; its buffers there are only used once the game runs)
+# the loaders (rad-tools/bbc/loader.s at $2D00, !BOOT and RESTART at $2C00: LOW ends below $2C00; its buffers there are only used once the game runs)
 LOADER = dict(org=0x2D00, limit=0x3000)
+BOOT_ORG = 0x2C00                                 # !BOOT and RESTART (the game is not running): a page lower, for the loading screen's steps; the shadow copy's buffer is $0E00,
+                                                  # where LOW goes only after it
 def loader_opts(start, silent=False, nocheck=False):
-    """!BOOT: Master check, LOSTFLAG ($0A02) = 0 (a first start: the game has not been lost), MODE 135, a hello; nocheck (RESTART, run by the game itself): no check and LOSTFLAG kept;
-    silent (a stage change): nothing, the game's screen stays as it is"""
+    """!BOOT: Master check, LOSTFLAG ($0A02) = 0 (a first start: the game has not been lost), MODE 133 with the cursor off for the loading screen (loading_steps); nocheck
+    (RESTART, run by the game itself): no check and LOSTFLAG kept; silent (a stage change): nothing, the game's screen stays as it is"""
     o = dict(LOADER, start=start, nomaster='This version needs a BBC Master 128')
     if silent: return dict(o, check=False)
-    return dict(o, check=not nocheck, lostflag=0 if nocheck else 0x0A02, mode=135, hello='ALTERED BEAST - loading...')
+    return dict(o, org=BOOT_ORG, check=not nocheck, lostflag=0 if nocheck else 0x0A02, mode=133, cursor_off=True, buf=0x0E00)
 def write_loader_files(files):
     """the first and second stage loaders as separate files (tools/stage_test.py, boot_test.py read them): build/bbc/BOOT.bin, build/bbcB/BOOT.bin"""
     for d, name in ((O, '!BOOT'), (O + 'B', 'BOOTB')): os.makedirs(d, exist_ok=True); open(f'{d}/BOOT.bin', 'wb').write(files[name])
@@ -54,8 +65,9 @@ def build(out=None):
     OB = O + 'B'
     resume = util.symbols(f'{OB}/low.dbg')['resume']
     d = disc.Disc('ALTERED', boot_option=2, sides=1)
-    d.loader('!BOOT', st, **loader_opts(start))
-    d.loader('RESTART', st, **loader_opts(start, nocheck=True))                       # what the game starts when it is over: the same start, no check of the machine
+    d.loader('!BOOT', loading_steps() + st, **loader_opts(start))
+    d.loader('RESTART', loading_steps() + st, **loader_opts(start, nocheck=True))     # what the game starts when it is over: the same start, no check of the machine
+    d.add('LPIC', loading_picture())
     for n, v in z.items(): d.add(n, v)
     for n, v in zb.items(): d.add(n, v)
     d.loader('BOOTB', stb, **loader_opts(resume, silent=True))                          # the level's second stage (stage_change in bbc/low.s)
