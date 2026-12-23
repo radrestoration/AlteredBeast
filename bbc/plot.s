@@ -43,12 +43,20 @@ plot_column:
     sta dst
     lda #>tbuf
     sta dst+1
-@nt:ldx row0
-    beq @go
-@adv:
-    ADD640
-    dex
-    bne @adv
+@nt:lda row0                       ; dst += row0 * 640 (only the ring starts below row 0: the tbuf column is always built from row 0)
+    beq @go                        ; 640 * r = 512 * r + 128 * r: low byte + (r & 1) * 128, high byte + 2r + (r >> 1)
+    lsr a
+    tax                            ; r >> 1
+    lda #0
+    ror a                          ; (r & 1) * 128, carry clear
+    adc dst
+    sta dst
+    txa
+    adc row0
+    adc row0
+    adc dst+1
+    sta dst+1
+    WRAP_HI dst                    ; (at most 19 * 640 bytes on: one wrap at most)
 @go:
     lda #0                         ; can this column hold graves?  map character column = tile column * 4 + half; screen column = that - scb
     sta ovon
@@ -105,8 +113,7 @@ plot_column:
     ora CY64,x
     tay
     lda (blkp),y
-    tax
-    txa                            ; bgp = CH + char*16 (+8 for the right byte column)
+    tax                            ; bgp = CH + char*16 (+8 for the right byte column)
     asl a
     asl a
     asl a

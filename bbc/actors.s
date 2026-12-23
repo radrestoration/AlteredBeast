@@ -35,7 +35,7 @@ get_desc:
     lda GDIR,x
     beq @idx
     inc cl
-    jmp @idx
+    bne @idx                       ; (always: cl is a row pair * 2 + 1)
 @enemy:
     lda ENEMY,x
     bne :+
@@ -77,7 +77,7 @@ get_desc:
     lda t2
     adc #>MANTAB
     sta t4
-    jmp @have
+    bne @have                      ; (always: the table is not in page 0)
 :   lda t1
     clc
     adc #<ENTAB
@@ -139,7 +139,7 @@ get_desc:
     sbc #16
     bcc @hneg
     lsr a
-    jmp @hsh
+    bpl @hsh                       ; (always: bit 7 is clear after lsr)
 @hneg:
     cmp #$80
     ror a
@@ -167,7 +167,7 @@ get_desc:
     sta nc
     lda #0
     sta nx
-    jmp @colok
+    beq @colok                     ; (always)
 @colpos:
     sta nx
     cmp #WIN_W
@@ -222,7 +222,7 @@ get_desc:
     sta nl
     lda #0
     sta ny
-    jmp @lineok
+    beq @lineok                    ; (always)
 @linepos:
     lda t4
     cmp #WIN_ROWS*8
